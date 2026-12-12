@@ -31,6 +31,7 @@ DNS: `amibald.com` A 레코드 185.199.108.153 / 109.153 / 110.153 / 111.153, `w
 
 빌드하면 모든 페이지에 GA4(`G-X9SGKZT20N`, `GA_ID=`로 변경)가 gtag로 들어간다. localhost에서는 불러오지 않는다 (대신 콘솔에 `[track]` 로그). 광고 개인화·Google 신호는 끈다.
 - 배포 후 `https://amibald.com/?ga_debug=1`로 열면 GA **DebugView**에 이벤트가 보인다.
+- **GA 데이터 스트림 → 향상된 측정 → 페이지 조회수 → 고급 설정 → "브라우저 기록 이벤트 기반 페이지 변경"을 끈다.** 앱이 화면마다 `/step/*` 페이지뷰를 직접 보내므로, 켜 두면 `pushState`마다 페이지뷰가 한 번 더 잡힌다.
 - GA4 관리 → 맞춤 정의 → 맞춤 측정기준(이벤트 범위): `stage, channel, variant, suspect, lang, src, gen, inapp, from, vs_result, ms_bucket`
 - 주요 이벤트로 표시: `result_view`, `share_done`, `shared_cta_click`
 - GTM으로 바꾸려면 `GA_ID= GTM_ID=GTM-WCPPRXHJ npm run build` 후 GTM 안에 GA4 태그를 설정한다 (이벤트는 `dataLayer.push({ event, ...파라미터 })`로 들어감, Google 태그는 `send_page_view=false`). 둘을 같이 쓰면 이벤트가 두 번 잡힌다.

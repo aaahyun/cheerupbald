@@ -36,10 +36,18 @@
     window.gtag = gtag;
     gtag('js', new Date());
     var cfg = { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false };
-    // debug_mode 는 false 를 넣어도 켜지므로 필요할 때만 키를 넣는다
-    if (/[?&]ga_debug=1/.test(location.search)) cfg.debug_mode = true;
+    // debug_mode 는 false 를 넣어도 켜지므로 필요할 때만 키를 넣는다.
+    // config 에만 넣으면 이벤트에 반영되지 않아서(_dbg 누락) 이벤트마다 붙인다. 앱 안 화면 이동에도 유지되도록 탭에 기억한다.
+    var dbg = /[?&]ga_debug=1/.test(location.search);
+    try { if (dbg) sessionStorage.setItem('cub_ga_debug', '1'); else dbg = sessionStorage.getItem('cub_ga_debug') === '1'; } catch (e) {}
+    if (dbg) cfg.debug_mode = true;
     gtag('config', id, cfg);
-    window.cheerupTrack = function (name, props) { gtag('event', name, props); };
+    window.cheerupTrack = function (name, props) {
+      var p = {};
+      for (var k in props) p[k] = props[k];
+      if (dbg) p.debug_mode = true;
+      gtag('event', name, p);
+    };
     var s = document.createElement('script');
     s.async = true;
     s.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
