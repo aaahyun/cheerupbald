@@ -107,7 +107,8 @@ for (let s = 1; s <= 5; s++) {
   <section class="screen shared lit" data-screen="result" style="--lv:${st.color}">
     <article class="result">
     <header class="result-hero">
-      <p class="eyebrow rule"><span>친구의 탈모 테스트 결과</span><span>LV.${String(s).padStart(2, '0')} / 05</span></p>
+      <div class="screen-top"><button class="lang-btn" type="button" data-lang-btn></button></div>
+      <p class="eyebrow rule"><span data-i18n="sharedEyebrow">친구의 탈모 테스트 결과</span><span>LV.${String(s).padStart(2, '0')} / 05</span></p>
       <div class="big-egg">${stageArt(s, { size: 250, base: '../../' })}</div>
       ${eggLineup(s, { base: '../../' })}
       <div class="reveal-text">
@@ -116,12 +117,12 @@ for (let s = 1; s <= 5; s++) {
         <p class="tone">${esc(st.tone)}</p>
       </div>
     </header>
-    <div class="card"><h3>레벨 ${s}</h3><p class="h">${esc(st.name)}</p><p>${esc(st.desc)}</p></div>
+    <div class="card stage-card"><h3>레벨 ${s}</h3><p class="h">${esc(st.name)}</p><p>${esc(st.desc)}</p></div>
     <div class="bottom col">
-      <a class="btn primary big" href="../../" data-action="cta">나도 테스트하기 <svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
-      <button class="btn" data-action="share">친구에게 공유하기</button>
+      <a class="btn primary big" href="../../" data-action="cta"><span data-i18n="sharedCta">나도 테스트하기</span> <svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+      <button class="btn" data-action="share" data-i18n="sharedShare">친구에게 공유하기</button>
     </div>
-    <footer class="disclaimer">${esc(DISCLAIMER)}</footer>
+    <footer class="disclaimer" data-disclaimer>${esc(DISCLAIMER)}</footer>
     </article>
   </section>
 </main>

@@ -123,7 +123,21 @@ html.vt .screen { animation: none; }
 }
 .eggbar i.done { background: var(--ink); box-shadow: none; }
 .eggbar i.now { background: var(--ink); box-shadow: none; transform: scale(1.25); }
-.progress { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: .1em; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.progress { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: .1em; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* ── 한/영 전환 (헤더 오른쪽 작은 버튼) ── */
+.lang-btn {
+  position: relative; flex: none; display: inline-flex; align-items: center; gap: 4px;
+  height: 30px; padding: 0 9px 0 7px; margin-right: -6px;
+  border: 1px solid var(--line-2); border-radius: 999px; background: rgba(255,255,255,.5);
+  font: inherit; font-size: 12px; font-weight: 800; letter-spacing: .04em; color: var(--ink-2);
+  cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .2s, transform .25s var(--ease-spring);
+}
+.lang-btn:hover { background: rgba(255,255,255,.85); color: var(--ink); }
+.lang-btn:active { transform: scale(.94); }
+.lang-btn::after { content: ''; position: absolute; inset: -7px -4px; } /* 터치 영역 44px 확보 */
+.landing-top, .screen-top { display: flex; justify-content: flex-end; height: 30px; margin-bottom: 10px; }
+.result-hero .screen-top { margin-bottom: 8px; }
 
 .bottom {
   margin-top: auto; padding-top: 24px;
@@ -420,6 +434,13 @@ html.vt .screen { animation: none; }
 @keyframes toast { from { opacity: 0; transform: translate(-50%, 12px); } }
 .debug { font-size: 12px; background: #222; color: #9f9; padding: 12px; border-radius: 10px; white-space: pre-wrap; margin-top: 16px; }
 
+/* ── 영어: 대문자·띄어쓰기 기준으로 조정 ── */
+html[lang="en"] body { word-break: normal; overflow-wrap: break-word; }
+html[lang="en"] .display { letter-spacing: -0.045em; }
+html[lang="en"] .stage-name { font-size: clamp(44px, 13vw, 64px); letter-spacing: -0.045em; }
+html[lang="en"] .egg-name { font-size: 10px; letter-spacing: -0.01em; }
+html[lang="en"] .result .lineup .egg-name { font-size: 9.5px; }
+
 /* ── 세로가 짧은 화면 (카카오톡 인앱 브라우저 등: 상·하단 바 때문에 보이는 높이가 줄어든다) ── */
 @media (max-height: 740px) {
   .screen { padding-top: 6px; }
@@ -435,6 +456,7 @@ html.vt .screen { animation: none; }
 
   /* 랜딩: 첫 화면 안에 버튼까지 보이게 */
   .landing { padding-top: 4px; }
+  .landing-top { height: 28px; margin-bottom: 4px; }
   .display { font-size: clamp(36px, min(14.5vw, 8.4dvh), 68px); margin: 14px 0 6px; }
   .lede { font-size: 15px; }
   .hero-egg { width: min(56vw, 31dvh, 280px); margin-top: 2px; }
@@ -456,6 +478,7 @@ html.vt .screen { animation: none; }
   .big-egg { width: min(64vw, 32dvh, 250px); margin-top: 8px; }
   .level-chip { margin-top: 18px; }
   .stage-name { font-size: clamp(44px, min(17vw, 10dvh), 76px); margin: 6px 0 10px; }
+  html[lang="en"] .stage-name { font-size: clamp(38px, min(13vw, 8dvh), 64px); }
 }
 
 /* ── 모션 줄이기 ── */
