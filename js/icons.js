@@ -10,7 +10,8 @@ const P = {
   arrow: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
   back: '<path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-  alert: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5"/><path d="M12 16.5v.01"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.3 2.4 3.5 5.2 3.5 8.5s-1.2 6.1-3.5 8.5c-2.3-2.4-3.5-5.2-3.5-8.5s1.2-6.1 3.5-8.5z"/>',
+  alert:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5"/><path d="M12 16.5v.01"/>',
 };
 
 export function icon(name, size = 20) {

@@ -1,5 +1,6 @@
 // 오버레이·단계 일러스트·결과 카드. 일러스트는 자체 제작한 단순 SVG (정식 일러스트가 나오면 교체).
 import { STAGES, SERVICE_NAME } from './content.js';
+import { t } from './i18n.js';
 import { REPRESENTATIVE } from './judge.js';
 import { CELL } from './vision.js';
 
@@ -156,12 +157,12 @@ export function drawFrontOverlay(photo, front, judged, variant) {
   const { type, grade } = judged.basic;
   const reps = REPRESENTATIVE[type];
   if (type !== 'M' && type !== 'C') {
-    drawLine(judged.basic.level, front.H, front.M ?? 0, 5 * scale, 1, '내 헤어라인');
+    drawLine(judged.basic.level, front.H, front.M ?? 0, 5 * scale, 1, t('tagMine'));
   } else if (variant === 'B') {
     for (let g = 0; g <= 3; g++) if (g !== grade) drawLine(g + 1, reps[g].H, reps[g].M, 2.5 * scale, 0.75, null);
-    drawLine(grade + 1, reps[grade].H, reps[grade].M, 6 * scale, 1, `나는 여기 · 레벨 ${grade + 1}`);
+    drawLine(grade + 1, reps[grade].H, reps[grade].M, 6 * scale, 1, t('tagHere', { n: grade + 1 }));
   } else {
-    drawLine(grade + 1, reps[grade].H, reps[grade].M, 6 * scale, 1, `레벨 ${grade + 1} 헤어라인`);
+    drawLine(grade + 1, reps[grade].H, reps[grade].M, 6 * scale, 1, t('tagGrade', { n: grade + 1 }));
   }
   return c;
 }
@@ -342,7 +343,7 @@ export async function drawStoryCard(stage, siteLabel, root = document.baseURI) {
 
   // 레벨 칩
   ctx.font = font(800, 40);
-  const chip = `레벨 ${stage} / 5`;
+  const chip = t('levelOf5', { s: stage });
   const cw = ctx.measureText(chip).width + 104;
   ctx.fillStyle = 'rgba(255,255,255,.85)';
   ctx.beginPath(); ctx.roundRect(W / 2 - cw / 2, 1080, cw, 76, 38); ctx.fill();
@@ -351,7 +352,10 @@ export async function drawStoryCard(stage, siteLabel, root = document.baseURI) {
   ctx.fillStyle = INK;
   ctx.fillText(chip, W / 2 + 16, 1132);
 
-  ctx.font = font(900, 168);
+  // 이름이 길면(영어 등) 한 줄에 들어오게 줄인다
+  let nameSize = 168;
+  ctx.font = font(900, nameSize);
+  while (nameSize > 96 && ctx.measureText(st.name).width > W - 160) ctx.font = font(900, (nameSize -= 6));
   ctx.fillText(st.name, W / 2, 1340);
   ctx.fillStyle = INK2;
   ctx.font = font(600, 52);
@@ -376,13 +380,13 @@ export async function drawStoryCard(stage, siteLabel, root = document.baseURI) {
   ctx.fillRect(80, 1770, W - 160, 2);
   ctx.font = font(700, 34);
   ctx.textAlign = 'left';
-  ctx.fillText('나도 테스트하기 →', 80, 1830);
+  ctx.fillText(t('cardCta'), 80, 1830);
   ctx.textAlign = 'right';
   ctx.fillStyle = INK3;
   ctx.font = font(500, 30);
   ctx.fillText(siteLabel, W - 80, 1830);
   ctx.textAlign = 'center';
   ctx.font = font(500, 26);
-  ctx.fillText('재미로 보는 참고용 테스트예요', W / 2, 1880);
+  ctx.fillText(t('cardFoot'), W / 2, 1880);
   return c;
 }

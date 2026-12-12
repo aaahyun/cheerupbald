@@ -120,7 +120,7 @@ function judgeOnce(front, crown, focus) {
 export function norwoodRef({ basic, specific }) {
   const { type, grade } = basic;
   if (type === 'U') return 'VI~VII';
-  if (type === 'C') return grade > 0 ? 'A형 변형' : null;
+  if (type === 'C') return grade > 0 ? 'A' : null // A형 변형;
   if (type === 'L' || grade === 0) return specific.V ? null : 'I';
   return { 1: 'II', 2: specific.V ? 'III vertex' : 'III', 3: 'IV~V' }[grade];
 }
@@ -128,19 +128,19 @@ export function norwoodRef({ basic, specific }) {
 /**
  * 진행 가능성. info: { age: '10'|'20'|'30'|'40'|'50', family: 'yes'|'no'|'unknown' }
  * concern (선택): { shedding: 'normal'|'more'|'lots'|'unknown' }
- * 반환: { level: 'low'|'mid'|'high'|'teen'|null, score, reasons[] }
+ * 반환: { level: 'low'|'mid'|'high'|'teen'|null, score, reasons[] } — reasons 는 content.js PROG_REASONS 키
  */
 export function progression(info, level, concern = null) {
   if (info.age === '10') return { level: 'teen', score: null, reasons: [] };
   if (level >= 5) return { level: null, score: null, reasons: [] };
   let score = 0;
   const reasons = [];
-  if (info.family === 'yes') { score += 2; reasons.push('가족 중 탈모인이 있어요'); }
-  if (info.family === 'unknown') { score += 1; reasons.push('가족력을 잘 모르면 조금 더 보수적으로 봤어요'); }
-  if (info.age === '20' && level >= 2) { score += 2; reasons.push('20대에 변화가 시작됐어요'); }
-  if (level >= 3) { score += 1; reasons.push('이미 변화가 눈에 띄는 단계예요'); }
-  if (concern?.shedding === 'lots') { score += 1; reasons.push('빠지는 양이 확 늘었다고 했어요'); }
-  if (concern?.shedding === 'more') reasons.push('빠지는 양이 조금 늘었다고 했어요');
+  if (info.family === 'yes') { score += 2; reasons.push('family_yes'); }
+  if (info.family === 'unknown') { score += 1; reasons.push('family_unknown'); }
+  if (info.age === '20' && level >= 2) { score += 2; reasons.push('age20'); }
+  if (level >= 3) { score += 1; reasons.push('visible'); }
+  if (concern?.shedding === 'lots') { score += 1; reasons.push('shed_lots'); }
+  if (concern?.shedding === 'more') reasons.push('shed_more');
   const prog = score <= 1 ? 'low' : score <= 3 ? 'mid' : 'high';
   return { level: prog, score, reasons };
 }

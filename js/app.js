@@ -3,11 +3,12 @@ import { judge, norwoodRef, progression, expectation, focusFromAreas } from './j
 import {
   STAGES, TYPES, EXTRA_NOTES, PROGRESSION, FAIL_MESSAGES, ANALYZING_STEPS, DISCLAIMER, PRIVACY_NOTE, STATS_NOTE,
   AREAS, AREA_STATUS, FOCUS_LABELS, REP_AREA, SCALP_TYPES, SCALP_TIPS, SYMPTOMS, SYMPTOM_CONSULT, SYMPTOM_CONSULT_KEYS,
-  EXPECTATION, EXPECTATION_SHEDDING, EXPECTATION_BOOSTED,
+  EXPECTATION, EXPECTATION_SHEDDING, EXPECTATION_BOOSTED, PROG_REASONS, norwoodLabel,
 } from './content.js';
+import { t, initLang, getLang, applyDom } from './i18n.js';
 import { stageArt, eggLineup, drawFrontOverlay, drawCrownOverlay } from './render.js';
 import { icon, hydrateIcons } from './icons.js';
-import { GUIDES } from './guides.js';
+import { guide } from './guides.js';
 import { shareLink, saveCard } from './share.js';
 import { track } from './track.js';
 import { countResult, levelShare } from './stats.js';
@@ -73,7 +74,7 @@ function show(screen, step = null) {
 // 상단 달걀 진행 표시: 의심 여부 → 기본 정보 → (고민 체크) → 정면 → 정수리
 function updateProgress() {
   const steps = ['suspect', 'info', ...(needsConcern() ? ['concern'] : []), 'front', 'crown'];
-  const names = { suspect: '의심 여부', info: '기본 정보', concern: '고민 체크', front: '정면 사진', crown: '정수리 사진' };
+  const names = t('progress');
   const key = current.screen === 'capture' ? current.step : current.screen;
   const idx = steps.indexOf(key);
   if (idx < 0) return;
@@ -109,23 +110,47 @@ function initLanding() {
   $('#landingLineup').innerHTML = eggLineup(0, { names: false });
   const imgs = $$('img', hero);
   const slots = $$('#landingLineup .egg-slot');
-  let s = 1;
+  let s = 0;
+  const caption = () => { $('#heroCaption').innerHTML = `<b>LV.${String(s).padStart(2, '0')}</b>${STAGES[s].name}`; };
   const tick = () => {
+    s = (s % 5) + 1;
     imgs.forEach((im, i) => im.classList.toggle('on', i + 1 === s));
     slots.forEach((el, i) => el.classList.toggle('is-lit', i + 1 === s));
-    $('#heroCaption').innerHTML = `<b>LV.${String(s).padStart(2, '0')}</b>${STAGES[s].name}`;
-    s = (s % 5) + 1;
+    caption();
   };
   tick();
   if (!reduceMotion()) setInterval(() => { if (current.screen === 'landing') tick(); }, 1600);
+  window.addEventListener('langchange', caption);
   hero.addEventListener('click', () => {
     hero.classList.remove('wobble');
     void hero.offsetWidth; // 애니메이션 재시작
     hero.classList.add('wobble');
   });
+}
+
+// content.js 에서 오는 문구 (정적 HTML 의 data-i18n 은 i18n.js 가 채운다)
+function applyContentText() {
   $$('[data-disclaimer]').forEach((el) => { el.textContent = DISCLAIMER; });
   $$('[data-privacy]').forEach((el) => { el.textContent = PRIVACY_NOTE; });
+  const labels = { areas: (v) => AREAS[v].label, scalp: (v) => SCALP_TYPES[v], symptoms: (v) => SYMPTOMS[v] };
+  for (const [field, label] of Object.entries(labels)) {
+    $$(`[data-field="${field}"] button`).forEach((b) => { b.textContent = label(b.dataset.value); });
+  }
 }
+
+// 헤더 버튼으로 언어를 바꾸면 지금 화면을 그 언어로 다시 그린다 (입력값·사진·결과는 그대로)
+window.addEventListener('langchange', () => {
+  applyContentText();
+  if (current.screen === 'capture') {
+    if (state.busy) { // 사진 확인 중에는 미리보기를 지우지 않도록 제목·팁만 바꾼다
+      const g = guide(current.step);
+      $('#capTitle').textContent = g.title;
+      $('#capTips').innerHTML = g.tips.map((x) => `<li>${x}</li>`).join('');
+    } else renderCapture(current.step);
+  }
+  if (current.screen === 'result' && state.result) renderResult();
+  updateProgress();
+});
 
 // ───────────────────────── 기본 정보 · 고민 체크 ─────────────────────────
 const infoComplete = () => Object.values(state.info).every(Boolean);
@@ -204,10 +229,9 @@ function setStatus(kind, html) {
     f.classList.add('shake');
   }
 }
-const OK_MSG = '좋아요! 잘 찍혔어요';
-const setShootLabel = (t) => { $('#capShootLabel .lbl').textContent = t; };
+const setShootLabel = (text) => { $('#capShootLabel .lbl').textContent = text; };
 const setNextLabel = (step) => {
-  $('#capNext').innerHTML = `${step === 'front' ? '다음' : '결과 보기'} ${icon('arrow')}`;
+  $('#capNext').innerHTML = `${t(step === 'front' ? 'next' : 'seeResult')} ${icon('arrow')}`;
 };
 
 function previewCanvas(canvas, step) {
@@ -233,7 +257,7 @@ function previewCanvas(canvas, step) {
 }
 
 function renderCapture(step) {
-  const g = GUIDES[step];
+  const g = guide(step);
   $('#capTitle').textContent = g.title;
   $('#capHud').textContent = step === 'front' ? 'Front' : 'Crown';
   $('#capTips').innerHTML = g.tips.map((t) => `<li>${t}</li>`).join('');
@@ -243,7 +267,7 @@ function renderCapture(step) {
   $('#capFrame').classList.toggle('has-photo', !!done);
   if (done) {
     guide.replaceChildren(previewCanvas(state[`${step}Canvas`], step));
-    setStatus('ok', OK_MSG);
+    setStatus('ok', t('photoOk'));
   } else {
     guide.innerHTML = g.svg;
     setStatus(null);
@@ -254,7 +278,7 @@ function renderCapture(step) {
   }
   $('#capNext').hidden = !done;
   setNextLabel(step);
-  setShootLabel(done ? '다시 찍기' : '촬영하기');
+  setShootLabel(t(done ? 'retake' : 'shoot'));
 }
 
 async function handleFile(file) {
@@ -266,27 +290,27 @@ async function handleFile(file) {
   track('photo_upload', { step });
 
   const modelsReady = await Promise.race([loadModels().then(() => true, () => false), sleep(50).then(() => null)]);
-  setStatus('busy', `<span class="spinner"></span>${modelsReady === null ? '분석 도구 준비 중… (처음 한 번만)' : '사진 확인 중…'}`);
+  setStatus('busy', `<span class="spinner"></span>${t(modelsReady === null ? 'modelPreparing' : 'photoChecking')}`);
 
   try {
     const canvas = await fileToCanvas(file);
     $('#capGuide').replaceChildren(previewCanvas(canvas, step));
     $('#capFrame').classList.add('has-photo');
-    setStatus('busy', '<span class="spinner"></span>사진 확인 중…');
+    setStatus('busy', `<span class="spinner"></span>${t('photoChecking')}`);
     const result = step === 'front' ? await analyzeFront(canvas) : await analyzeCrown(canvas);
     if (current.step !== step) return; // 처리 중 화면이 바뀜
     state[step] = result;
     state[`${step}Canvas`] = canvas;
-    setStatus('ok', OK_MSG);
+    setStatus('ok', t('photoOk'));
     $('#capNext').hidden = false;
-    setShootLabel('다시 찍기');
+    setShootLabel(t('retake'));
     track('photo_pass', { step });
   } catch (err) {
     const reason = err instanceof QualityError ? err.reason : 'model';
-    const msg = FAIL_MESSAGES[reason] || '분석 도구를 불러오지 못했어요. 네트워크를 확인하고 다시 시도해주세요';
+    const msg = FAIL_MESSAGES[reason] || t('modelFail');
     if (reason === 'model') console.error(err);
     setStatus('err', msg);
-    setShootLabel('다시 찍기');
+    setShootLabel(t('retake'));
     track('photo_fail', { step, reason });
   } finally {
     state.busy = false;
@@ -414,13 +438,13 @@ function expectBanner(st) {
   if (['relief', 'fine'].includes(expect.match) && concern?.shedding === 'lots') lines.push(EXPECTATION_SHEDDING);
   if (judged.boosted.length) lines.push(fill(EXPECTATION_BOOSTED, { parts: joinKo(judged.boosted.map((k) => FOCUS_LABELS[k])) }));
   const guess = concern
-    ? joinKo(expect.areas.map((a) => AREAS[a.key].short)) + ' 걱정'
-    : '그냥 궁금했어요';
+    ? t('guessWorried', { areas: joinKo(expect.areas.map((a) => AREAS[a.key].short)) })
+    : t('guessCurious');
   return `<div class="expect will-in">
     <div class="expect-vs">
-      <div><small>내 예상</small><b>${guess}</b></div>
+      <div><small>${t('myGuess')}</small><b>${guess}</b></div>
       <div class="arrow">${icon('arrow', 18)}</div>
-      <div class="res"><small>결과</small><b>${e.title}</b></div>
+      <div class="res"><small>${t('result')}</small><b>${e.title}</b></div>
     </div>
     <div class="expect-body">${lines.map((l) => `<p>${l}</p>`).join('')}</div>
   </div>`;
@@ -435,30 +459,30 @@ function concernCards(judged) {
     const stx = AREA_STATUS[Math.min(status, 2)];
     const onPhoto = status > 0 && ((key === 'crown' && marked.has('V')) || (key === 'part' && marked.has('F'))
       || (key === 'diffuse' && (marked.has('V') || marked.has('F'))));
-    const note = a.note || (onPhoto ? '사진에 표시했어요' : '');
+    const note = a.note || (onPhoto ? t('markedOnPhoto') : '');
     return `<li><span>${a.label}${note ? `<span class="note">${note}</span>` : ''}</span><span class="chip ${stx.tone}">${stx.label}</span></li>`;
   }).join('');
   const sym = concern.symptoms.filter((k) => k !== 'none').map((k) => SYMPTOMS[k]);
-  const symLine = sym.length ? `<p class="type-extra">요즘 느끼는 증상: ${joinKo(sym)}</p>` : '';
+  const symLine = sym.length ? `<p class="type-extra">${t('recentSymptoms', { list: joinKo(sym) })}</p>` : '';
   return `
-    <div class="card will-in"><h3>걱정한 부위 체크</h3><ul class="area-list">${rows}</ul></div>
-    <div class="card will-in"><h3>두피 상태</h3><p class="h">${SCALP_TYPES[concern.scalp]}</p><p>${SCALP_TIPS[concern.scalp]}</p>${symLine}</div>`;
+    <div class="card will-in"><h3>${t('areaCheck')}</h3><ul class="area-list">${rows}</ul></div>
+    <div class="card will-in"><h3>${t('scalpCard')}</h3><p class="h">${SCALP_TYPES[concern.scalp]}</p><p>${SCALP_TIPS[concern.scalp]}</p>${symLine}</div>`;
 }
 
 function consultCard(st) {
   const sym = state.result.concern?.symptoms.some((k) => SYMPTOM_CONSULT_KEYS.includes(k));
   const lines = [st.consult, sym ? SYMPTOM_CONSULT : null].filter(Boolean);
   if (!lines.length) return '';
-  return `<div class="card consult will-in"><h3>상담 안내</h3>${lines.map((l) => `<p>${l}</p>`).join('')}</div>`;
+  return `<div class="card consult will-in"><h3>${t('consultCard')}</h3>${lines.map((l) => `<p>${l}</p>`).join('')}</div>`;
 }
 
 function progCard(prog) {
   if (!prog.level) return '';
   const p = PROGRESSION[prog.level];
-  const gauge = prog.level === 'teen' ? '' : `<div class="gauge" role="img" aria-label="진행 가능성 ${p.label}">${['low', 'mid', 'high']
+  const gauge = prog.level === 'teen' ? '' : `<div class="gauge" role="img" aria-label="${t('progAria', { label: p.label })}">${['low', 'mid', 'high']
     .map((k) => `<span class="${k === prog.level ? 'on' : ''}">${PROGRESSION[k].label}</span>`).join('')}</div>`;
-  const why = prog.reasons.length ? `<p class="prog-why">${prog.reasons.join(' · ')}</p>` : '';
-  return `<div class="card will-in"><h3>진행 가능성</h3><p class="h">${p.label}</p>${gauge}<p>${p.text}</p>${why}</div>`;
+  const why = prog.reasons.length ? `<p class="prog-why">${prog.reasons.map((k) => PROG_REASONS[k]).join(' · ')}</p>` : '';
+  return `<div class="card will-in"><h3>${t('progTitle')}</h3><p class="h">${p.label}</p>${gauge}<p>${p.text}</p>${why}</div>`;
 }
 
 const todayLabel = () => {
@@ -504,43 +528,44 @@ function renderResult() {
   const st = STAGES[s];
   const typeNotes = judged.extra.map((k) => `<p class="type-extra">${EXTRA_NOTES[k].desc}</p>`).join('');
   const frontCap = ['M', 'C'].includes(judged.basic.type)
-    ? (state.variant === 'B' ? '등급별 헤어라인' : '내 등급 헤어라인') : '내 헤어라인';
+    ? t(state.variant === 'B' ? 'figFrontGrades' : 'figFrontMine') : t('figFrontPlain');
   const typeChips = [TYPES[judged.rep].label, ...judged.extra.map((k) => `+ ${EXTRA_NOTES[k].label}`)];
   const screen = $('[data-screen="result"]');
   screen.style.setProperty('--lv', st.color);
   screen.classList.remove('lit');
 
   $('#resultBody').innerHTML = `
-    <article class="result pre" aria-label="${typeLabel(judged)} 레벨 ${s} ${st.name}">
+    <article class="result pre" aria-label="${t('resultAria', { type: typeLabel(judged), s, name: st.name })}">
     <header class="result-hero">
+      <div class="screen-top"><button class="lang-btn" type="button" data-lang-btn></button></div>
       <p class="eyebrow rule"><span>Specimen Report</span><span>${todayLabel()}</span></p>
       <div class="big-egg">${stageArt(s, { size: 250 })}</div>
       ${eggLineup(0)}
       <div class="reveal-text">
-        <p class="level-chip"><i></i>레벨 ${s} / 5</p>
+        <p class="level-chip"><i></i>${t('levelOf5', { s })}</p>
         <h1 class="stage-name">${st.name}</h1>
         <ul class="type-chips">${typeChips.map((t) => `<li>${t}</li>`).join('')}</ul>
         <p class="tone">${st.tone}</p>
-        ${norwood ? `<p class="scale-ref">노우드-해밀턴 기준으로는 대략 ${norwood}형에 가까워요 (참고)</p>` : ''}
+        ${norwood ? `<p class="scale-ref">${t('norwood', { n: norwoodLabel(norwood) })}</p>` : ''}
         <p class="peer-stat" id="peerStat" hidden></p>
       </div>
     </header>
     ${expectBanner(st)}
     <section class="figs will-in">
       <figure class="fig"><div id="ovFront"></div><figcaption><b>FIG.1</b>${frontCap}</figcaption></figure>
-      <figure class="fig"><div id="ovCrown"></div><figcaption><b>FIG.2</b>정수리 노출 영역</figcaption></figure>
+      <figure class="fig"><div id="ovCrown"></div><figcaption><b>FIG.2</b>${t('figCrown')}</figcaption></figure>
     </section>
-    <p class="photo-note">${icon('lock', 13)}사진은 이 화면에만 보이고 저장되지 않아요</p>
-    <div class="card will-in"><h3>내 상태</h3><p class="h">${st.name}</p><p>${st.desc}</p></div>
-    <div class="card will-in"><h3>내 유형</h3><p class="h">${TYPES[judged.rep].label}</p><p>${TYPES[judged.rep].desc}</p>${typeNotes}</div>
+    <p class="photo-note">${icon('lock', 13)}${t('photoNote')}</p>
+    <div class="card will-in"><h3>${t('myStatus')}</h3><p class="h">${st.name}</p><p>${st.desc}</p></div>
+    <div class="card will-in"><h3>${t('myType')}</h3><p class="h">${TYPES[judged.rep].label}</p><p>${TYPES[judged.rep].desc}</p>${typeNotes}</div>
     ${concernCards(judged)}
     ${consultCard(st)}
     ${progCard(prog)}
     <div class="actions-bar">
-      <button class="btn primary" data-action="share">${icon('share')}결과 공유하기</button>
-      <button class="btn icon" data-action="save" aria-label="이미지 저장">${icon('download')}</button>
+      <button class="btn primary" data-action="share">${icon('share')}${t('share')}</button>
+      <button class="btn icon" data-action="save" aria-label="${t('saveImage')}">${icon('download')}</button>
     </div>
-    <div class="retry-row"><button class="btn ghost" data-action="retry">${icon('retry', 18)}다시 하기</button></div>
+    <div class="retry-row"><button class="btn ghost" data-action="retry">${icon('retry', 18)}${t('retry')}</button></div>
     <footer class="disclaimer">${DISCLAIMER}<br>${STATS_NOTE}</footer>
     ${DEBUG ? `<pre class="debug">${debugText()}</pre>` : ''}
     </article>
@@ -549,6 +574,7 @@ function renderResult() {
   $('#ovFront').replaceWith(cropFace(fc, state.front.geom));
   $('#ovCrown').replaceWith(drawCrownOverlay(state.crownCanvas, state.crown, judged));
   const root = $('#resultBody .result');
+  applyDom(root);
   revealResult(root, s);
   observeIn(root);
   let counted = Promise.resolve();
@@ -568,8 +594,7 @@ function renderResult() {
     // 나 혼자뿐인 그룹이면 "100%"가 되어 의미가 없으니 띄우지 않는다
     if (!share || share.total < 3 || !el || !root.isConnected) return;
     const pct = Math.round((share.same / share.total) * 100);
-    const group = `${age === '50' ? '50대 이상' : `${age}대`} ${gender === 'm' ? '남성' : '여성'}`;
-    el.innerHTML = `나와 같은 <b>${group}</b>의 <b>${pct}%</b>가 나와 같은 레벨 ${s}${[1, 3].includes(s) ? '이에요' : '예요'}`;
+    el.innerHTML = t('peerStat', { group: t('peerGroup', { age, gender }), pct, s });
     el.hidden = false;
   });
 }
@@ -637,10 +662,12 @@ document.addEventListener('click', (e) => {
 });
 
 // ───────────────────────── 시작 ─────────────────────────
+initLang({ onSwitch: (lang) => track('lang_switch', { lang }) });
 hydrateIcons();
+applyContentText();
 initLanding();
 initInfo();
 initCapture();
 history.replaceState({ screen: 'landing' }, '');
 show('landing');
-track('landing_view', { variant: state.variant });
+track('landing_view', { variant: state.variant, lang: getLang() });

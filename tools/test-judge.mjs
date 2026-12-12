@@ -50,7 +50,7 @@ assert.equal(norwoodRef(judge(front(1.0, 0.05), crown(2))), 'I');
 assert.equal(norwoodRef(judge(front(1.1, 0.4), crown(20))), 'II');
 assert.equal(norwoodRef(judge(front(1.2, 0.4), crown(50, { V: 20 }))), 'III vertex');
 assert.equal(norwoodRef(judge(front(1.6, 0.4), crown(85))), 'IV~V');
-assert.equal(norwoodRef(judge(front(1.4, 0.05), crown(50))), 'A형 변형');
+assert.equal(norwoodRef(judge(front(1.4, 0.05), crown(50))), 'A');
 assert.equal(norwoodRef(judge(front(2, 0), crown(140, { uPos: 10 }))), 'VI~VII');
 
 // ── 진행 가능성 ──

@@ -1,6 +1,7 @@
 import { SERVICE_NAME, STAGES } from './content.js';
 import { drawStoryCard } from './render.js';
 import { track } from './track.js';
+import { t } from './i18n.js';
 
 const isInApp = () => /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent);
 const isMobile = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
@@ -43,7 +44,7 @@ export async function shareLink(stage, root) {
   const st = STAGES[stage];
   if (navigator.share && isMobile()) {
     try {
-      await navigator.share({ title: SERVICE_NAME, text: `나는 레벨 ${stage} 「${st.name}」 — ${st.tone}`, url });
+      await navigator.share({ title: SERVICE_NAME, text: t('shareText', { s: stage, name: st.name, tone: st.tone }), url });
       track('share_done', { stage, channel: 'webshare' });
       return;
     } catch (e) {
@@ -52,7 +53,7 @@ export async function shareLink(stage, root) {
   }
   const ok = await copyText(url);
   track('share_done', { stage, channel: 'copy' });
-  toast(ok ? '링크를 복사했어요. 카톡에 붙여넣어 보세요!' : url);
+  toast(ok ? t('linkCopied') : url);
 }
 
 /** 1080×1920 결과 카드 저장 (본인 사진·진행 가능성 미포함). */

@@ -39,16 +39,17 @@
   <!-- 1. 랜딩 -->
   <section class="screen" data-screen="landing" hidden>
     <div class="landing">
+      <div class="landing-top"><button class="lang-btn" type="button" data-lang-btn></button></div>
       <p class="eyebrow rule"><span>Hair Self-Check</span><span>No.01 — 1 min</span></p>
-      <h1 class="display">당신은<br>탈모입니까?</h1>
-      <p class="lede">사진 2장, 1분이면 끝</p>
-      <button class="hero-egg" id="heroEgg" type="button" aria-label="달걀 흔들기"></button>
+      <h1 class="display" data-i18n-html="displayHtml">당신은<br>탈모입니까?</h1>
+      <p class="lede" data-i18n="lede">사진 2장, 1분이면 끝</p>
+      <button class="hero-egg" id="heroEgg" type="button" aria-label="달걀 흔들기" data-i18n-aria="heroEggAria"></button>
       <p class="hero-caption" id="heroCaption" aria-hidden="true"></p>
       <div id="landingLineup" class="lineup-wrap" aria-hidden="true"></div>
-      <button class="btn primary big" data-action="start">테스트하러 가기 <span data-icon="arrow"></span></button>
+      <button class="btn primary big" data-action="start"><span data-i18n="start">테스트하러 가기</span> <span data-icon="arrow"></span></button>
       <ul class="assure">
-        <li><span data-icon="lock" data-size="16"></span>사진은 서버로 전송되지 않아요</li>
-        <li><span data-icon="steth" data-size="16"></span>의료 진단이 아닌 참고용 테스트예요</li>
+        <li><span data-icon="lock" data-size="16"></span><span data-i18n="assurePrivacy">사진은 서버로 전송되지 않아요</span></li>
+        <li><span data-icon="steth" data-size="16"></span><span data-i18n="assureMedical">의료 진단이 아닌 참고용 테스트예요</span></li>
       </ul>
     </div>
     <footer class="disclaimer" data-disclaimer></footer>
@@ -56,86 +57,86 @@
 
   <!-- 2-0. 의심 여부 (질문 하나만, 고르면 바로 다음) -->
   <section class="screen form" data-screen="suspect" hidden>
-    <header class="topbar"><button class="back" data-action="back" aria-label="뒤로"><span data-icon="back"></span></button><div class="eggbar" aria-hidden="true"></div><span class="progress"></span></header>
-    <h2 class="title">혹시 탈모를<br>의심 중인가요?</h2>
-    <p class="sub-note">답에 따라 결과를 더 알맞게 보여드릴게요</p>
+    <header class="topbar"><button class="back" data-action="back" aria-label="뒤로" data-i18n-aria="back"><span data-icon="back"></span></button><div class="eggbar" aria-hidden="true"></div><span class="progress"></span><button class="lang-btn" type="button" data-lang-btn></button></header>
+    <h2 class="title" data-i18n-html="suspectTitleHtml">혹시 탈모를<br>의심 중인가요?</h2>
+    <p class="sub-note" data-i18n="suspectNote">답에 따라 결과를 더 알맞게 보여드릴게요</p>
     <div class="choices col big" data-field="suspect">
-      <button data-value="yes">네, 의심돼요<small>신경 쓰이는 부위를 더 자세히 볼게요</small></button>
-      <button data-value="no">아니요, 궁금해서요<small>바로 기본 정보로 넘어가요</small></button>
+      <button data-value="yes" data-i18n-html="suspectYesHtml">네, 의심돼요<small>신경 쓰이는 부위를 더 자세히 볼게요</small></button>
+      <button data-value="no" data-i18n-html="suspectNoHtml">아니요, 궁금해서요<small>바로 기본 정보로 넘어가요</small></button>
     </div>
   </section>
 
   <!-- 2. 기본 정보 -->
   <section class="screen form" data-screen="info" hidden>
-    <header class="topbar"><button class="back" data-action="back" aria-label="뒤로"><span data-icon="back"></span></button><div class="eggbar" aria-hidden="true"></div><span class="progress"></span></header>
-    <h2 class="title">몇 가지만<br>알려주세요</h2>
+    <header class="topbar"><button class="back" data-action="back" aria-label="뒤로" data-i18n-aria="back"><span data-icon="back"></span></button><div class="eggbar" aria-hidden="true"></div><span class="progress"></span><button class="lang-btn" type="button" data-lang-btn></button></header>
+    <h2 class="title" data-i18n-html="infoTitleHtml">몇 가지만<br>알려주세요</h2>
     <div class="field">
-      <p class="label">성별</p>
+      <p class="label" data-i18n="gender">성별</p>
       <div class="choices" data-field="gender">
-        <button data-value="m">남성</button><button data-value="f">여성</button>
+        <button data-value="m" data-i18n="male">남성</button><button data-value="f" data-i18n="female">여성</button>
       </div>
     </div>
     <div class="field">
-      <p class="label">나이</p>
+      <p class="label" data-i18n="age">나이</p>
       <div class="choices wrap" data-field="age">
-        <button data-value="10">10대</button><button data-value="20">20대</button><button data-value="30">30대</button>
-        <button data-value="40">40대</button><button data-value="50">50대 이상</button>
+        <button data-value="10" data-i18n="age10">10대</button><button data-value="20" data-i18n="age20">20대</button><button data-value="30" data-i18n="age30">30대</button>
+        <button data-value="40" data-i18n="age40">40대</button><button data-value="50" data-i18n="age50">50대 이상</button>
       </div>
     </div>
     <div class="field">
-      <p class="label">가족 중 탈모인</p>
+      <p class="label" data-i18n="family">가족 중 탈모인</p>
       <div class="choices" data-field="family">
-        <button data-value="yes">있음</button><button data-value="no">없음</button><button data-value="unknown">잘 모름</button>
+        <button data-value="yes" data-i18n="yes">있음</button><button data-value="no" data-i18n="no">없음</button><button data-value="unknown" data-i18n="unknown">잘 모름</button>
       </div>
     </div>
     <div class="bottom">
-      <button class="btn primary big" data-action="info-next" disabled>다음 <span data-icon="arrow"></span></button>
+      <button class="btn primary big" data-action="info-next" disabled><span data-i18n="next">다음</span> <span data-icon="arrow"></span></button>
     </div>
   </section>
 
   <!-- 2-1. 고민 체크 (의심 중일 때만) -->
   <section class="screen form" data-screen="concern" hidden>
-    <header class="topbar"><button class="back" data-action="back" aria-label="뒤로"><span data-icon="back"></span></button><div class="eggbar" aria-hidden="true"></div><span class="progress"></span></header>
-    <h2 class="title">어디가<br>신경 쓰이세요?</h2>
-    <p class="sub-note">알려주신 부위는 사진에서 더 자세히 볼게요</p>
+    <header class="topbar"><button class="back" data-action="back" aria-label="뒤로" data-i18n-aria="back"><span data-icon="back"></span></button><div class="eggbar" aria-hidden="true"></div><span class="progress"></span><button class="lang-btn" type="button" data-lang-btn></button></header>
+    <h2 class="title" data-i18n-html="concernTitleHtml">어디가<br>신경 쓰이세요?</h2>
+    <p class="sub-note" data-i18n="concernNote">알려주신 부위는 사진에서 더 자세히 볼게요</p>
     <div class="field">
-      <p class="label">주요 고민 부위 <span class="hint">여러 개 골라도 돼요</span></p>
+      <p class="label"><span data-i18n="areasLabel">주요 고민 부위</span> <span class="hint" data-i18n="multiHint">여러 개 골라도 돼요</span></p>
       <div class="choices wrap" data-field="areas" data-multi>
         <button data-value="m">M자 헤어라인</button><button data-value="crown">정수리</button><button data-value="part">중앙 가르마</button>
         <button data-value="temple">측두부(옆머리)</button><button data-value="diffuse">전체적인 숱 감소</button>
       </div>
     </div>
     <div class="field">
-      <p class="label">두피 타입</p>
+      <p class="label" data-i18n="scalpLabel">두피 타입</p>
       <div class="choices wrap" data-field="scalp">
         <button data-value="oily">지성</button><button data-value="dry">건성</button><button data-value="sensitive">민감성</button>
-        <button data-value="unknown">잘 모르겠어요</button>
+        <button data-value="unknown" data-i18n="notSure">잘 모르겠어요</button>
       </div>
     </div>
     <div class="field">
-      <p class="label">요즘 느끼는 증상 <span class="hint">여러 개 골라도 돼요</span></p>
+      <p class="label"><span data-i18n="symptomsLabel">요즘 느끼는 증상</span> <span class="hint" data-i18n="multiHint">여러 개 골라도 돼요</span></p>
       <div class="choices wrap" data-field="symptoms" data-multi>
         <button data-value="itch">가려움</button><button data-value="flake">각질</button><button data-value="red">붉은기</button>
         <button data-value="bump">뾰루지</button><button data-value="heat">열감</button><button data-value="none" data-exclusive>없음</button>
       </div>
     </div>
     <div class="field">
-      <p class="label">하루에 빠지는 양, 어떤 느낌이에요?</p>
+      <p class="label" data-i18n="sheddingLabel">하루에 빠지는 양, 어떤 느낌이에요?</p>
       <div class="choices col" data-field="shedding">
-        <button data-value="normal">평소 수준<small>감을 때 조금 · 하루 50개 미만</small></button>
-        <button data-value="more">좀 늘었어요<small>하루 50~100개쯤</small></button>
-        <button data-value="lots">확 늘었어요<small>베개·배수구에 눈에 띄게 · 100개 이상</small></button>
-        <button data-value="unknown">잘 모르겠어요</button>
+        <button data-value="normal" data-i18n-html="shedNormalHtml">평소 수준<small>감을 때 조금 · 하루 50개 미만</small></button>
+        <button data-value="more" data-i18n-html="shedMoreHtml">좀 늘었어요<small>하루 50~100개쯤</small></button>
+        <button data-value="lots" data-i18n-html="shedLotsHtml">확 늘었어요<small>베개·배수구에 눈에 띄게 · 100개 이상</small></button>
+        <button data-value="unknown" data-i18n="notSure">잘 모르겠어요</button>
       </div>
     </div>
     <div class="bottom">
-      <button class="btn primary big" data-action="concern-next" disabled>다음 <span data-icon="arrow"></span></button>
+      <button class="btn primary big" data-action="concern-next" disabled><span data-i18n="next">다음</span> <span data-icon="arrow"></span></button>
     </div>
   </section>
 
   <!-- 3. 촬영 (정면 / 정수리 공용) -->
   <section class="screen" data-screen="capture" hidden>
-    <header class="topbar"><button class="back" data-action="back" aria-label="뒤로"><span data-icon="back"></span></button><div class="eggbar" aria-hidden="true"></div><span class="progress"></span></header>
+    <header class="topbar"><button class="back" data-action="back" aria-label="뒤로" data-i18n-aria="back"><span data-icon="back"></span></button><div class="eggbar" aria-hidden="true"></div><span class="progress"></span><button class="lang-btn" type="button" data-lang-btn></button></header>
     <h2 class="title" id="capTitle"></h2>
     <div class="viewfinder" id="capFrame">
       <div class="guide" id="capGuide"></div>
@@ -149,7 +150,7 @@
       <button class="btn primary big" id="capNext" hidden></button>
       <div class="row">
         <label class="btn" id="capShootLabel"><input type="file" accept="image/*" id="capShoot" hidden><span data-icon="camera"></span><span class="lbl">촬영하기</span></label>
-        <label class="btn"><input type="file" accept="image/*" id="capAlbum" hidden><span data-icon="image"></span><span class="lbl">앨범에서 선택</span></label>
+        <label class="btn"><input type="file" accept="image/*" id="capAlbum" hidden><span data-icon="image"></span><span class="lbl" data-i18n="album">앨범에서 선택</span></label>
       </div>
     </div>
   </section>
@@ -165,7 +166,7 @@
       </div>
       <p class="step-text" id="analyzeText" aria-live="polite"></p>
       <ol class="lab-steps" id="labSteps"></ol>
-      <p class="lab-note"><span data-icon="lock" data-size="14"></span>분석은 이 기기 안에서만 진행돼요</p>
+      <p class="lab-note"><span data-icon="lock" data-size="14"></span><span data-i18n="labNote">분석은 이 기기 안에서만 진행돼요</span></p>
     </div>
   </section>
 
@@ -178,9 +179,9 @@
 
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-card">
-    <p class="sheet-title">이미지를 길게 눌러 저장하세요</p>
+    <p class="sheet-title" data-i18n="sheetTitle">이미지를 길게 눌러 저장하세요</p>
     <img id="sheetImg" alt="결과 카드">
-    <button class="btn" data-action="close-sheet">닫기</button>
+    <button class="btn" data-action="close-sheet" data-i18n="close">닫기</button>
   </div>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
