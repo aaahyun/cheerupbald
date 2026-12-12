@@ -6,3 +6,7 @@ export const STATS = {
   url: 'https://fcwqazuwixixgfzqyeuc.supabase.co', // 끝에 /rest/v1 은 붙이지 않는다 (stats.js 가 붙임)
   anonKey: 'sb_publishable_nk8wN6cS3E5HO7XkLxaLnQ_riLuFT2_', // API Keys → Publishable key
 };
+
+// 카카오톡 공유 SDK. Kakao Developers → 내 애플리케이션 → 앱 키 → JavaScript 키.
+// 플랫폼 → Web 에 https://amibald.com 을 등록해야 동작한다. 비워 두면 카카오 버튼 없이 기존 공유(웹 공유/링크 복사)만 쓴다.
+export const KAKAO_JS_KEY = '';

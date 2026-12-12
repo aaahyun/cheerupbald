@@ -27,6 +27,25 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"당신은 탈모입니까?","alternateName":"1분 탈모 테스트","url":"https://amibald.com/","description":"사진 2장으로 1분 만에 해보는 탈모 자가 체크 테스트. M자형·정수리형 등 탈모 유형과 5단계 레벨을 재미로 확인해 보세요. 사진은 서버로 전송되지 않아요.","inLanguage":"ko-KR","applicationCategory":"LifestyleApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript and a camera or photo upload","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"},"image":"https://amibald.com/assets/og/default.png"}</script>
+  <script>
+  (function () {
+    if (/^(localhost|127\.)/.test(location.hostname)) return;
+    var id = 'G-X9SGKZT20N';
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    window.gtag = gtag;
+    gtag('js', new Date());
+    var cfg = { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false };
+    // debug_mode 는 false 를 넣어도 켜지므로 필요할 때만 키를 넣는다
+    if (/[?&]ga_debug=1/.test(location.search)) cfg.debug_mode = true;
+    gtag('config', id, cfg);
+    window.cheerupTrack = function (name, props) { gtag('event', name, props); };
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+    document.head.appendChild(s);
+  })();
+  </script>
   <!-- /seo -->
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="preload" as="image" href="assets/stages/stage-1.webp">

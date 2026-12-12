@@ -414,6 +414,19 @@ html.vt .screen { animation: none; }
 .actions-bar .btn.icon { background: rgba(255,255,255,.85); box-shadow: 0 12px 28px -14px rgba(20,20,20,.45); }
 .actions-bar .btn.primary { flex: 1; min-height: 58px; font-size: 17px; }
 .actions-bar .btn.icon { flex: none; width: 58px; min-height: 58px; padding: 0; }
+.actions-bar .btn.kakao { background: #FEE500; border-color: #FEE500; color: rgba(0,0,0,.85); }
+
+/* 친구 비교 카드 */
+.vs-card .vs-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 6px 0 14px; }
+.vs-cell { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; min-width: 0; }
+.vs-cell .stage-img { width: 88px; height: 88px; }
+.vs-cell b { font-size: 20px; font-weight: 900; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--lv); }
+.vs-cell small { font-size: 13px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.vs-cell:not(.me) .stage-img { filter: grayscale(.6); opacity: .75; }
+.vs-who { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.vs-x { flex: none; font-style: normal; font-size: 14px; font-weight: 900; letter-spacing: .1em; color: var(--ink-3); }
+.vs-card > p { margin: 0 0 14px; }
+.vs-card .btn { width: 100%; }
 .retry-row { display: flex; justify-content: center; margin-top: 12px; }
 .retry-row .btn { flex: none; color: var(--ink-2); font-size: 15px; }
 

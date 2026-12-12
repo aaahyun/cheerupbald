@@ -27,6 +27,27 @@ npm test             # 판정 로직 + 정수리 격자 측정 단위 테스트
 
 DNS: `amibald.com` A 레코드 185.199.108.153 / 109.153 / 110.153 / 111.153, `www` CNAME `aaahyun.github.io`.
 
+## 분석 (GA4) · 공유 출처
+
+빌드하면 모든 페이지에 GA4(`G-X9SGKZT20N`, `GA_ID=`로 변경)가 gtag로 들어간다. localhost에서는 불러오지 않는다 (대신 콘솔에 `[track]` 로그). 광고 개인화·Google 신호는 끈다.
+- 배포 후 `https://amibald.com/?ga_debug=1`로 열면 GA **DebugView**에 이벤트가 보인다.
+- GA4 관리 → 맞춤 정의 → 맞춤 측정기준(이벤트 범위): `stage, channel, variant, suspect, lang, src, gen, inapp, from, vs_result, ms_bucket`
+- 주요 이벤트로 표시: `result_view`, `share_done`, `shared_cta_click`
+- GTM으로 바꾸려면 `GA_ID= GTM_ID=GTM-WCPPRXHJ npm run build` 후 GTM 안에 GA4 태그를 설정한다 (이벤트는 `dataLayer.push({ event, ...파라미터 })`로 들어감, Google 태그는 `send_page_view=false`). 둘을 같이 쓰면 이벤트가 두 번 잡힌다.
+- 검색엔진 소유 확인: `GOOGLE_VERIFY=… NAVER_VERIFY=… npm run build`
+
+**페이지뷰**: 한 페이지 안의 화면 전환을 `/step/{landing|suspect|info|concern|capture-front|capture-crown|analyzing|result}`로 보낸다. 공유 페이지는 실제 경로(`/result/N/`).
+
+**공유 출처**: 카카오톡 인앱 브라우저는 referrer를 안 넘기므로, 공유 링크에 `utm_source={kakao|webshare|copy}&utm_medium=share&utm_campaign=result&utm_content=lvN&g={세대}`를 붙인다. 공유 페이지의 "나도 테스트하기"는 이 값과 `vs=N`(친구 레벨)을 홈으로 넘기고, 완주하면 결과 화면에 친구 비교 카드가 뜬다.
+모든 이벤트에 `src`(shared|direct), `gen`(공유 세대), `inapp`(kakao|naver|instagram|facebook|line|none)이 붙는다.
+
+**바이럴 계수** K = 공유율(share_done/result_view) × 공유당 착지(shared_view/share_done) × CTA율(shared_cta_click/shared_view) × 공유 유입 완주율(result_view/landing_view, src=shared)
+
+## 카카오톡 공유
+
+Kakao Developers에서 앱을 만들고 플랫폼 → Web에 `https://amibald.com`을 등록한 뒤, JavaScript 키를 `js/config.js`의 `KAKAO_JS_KEY`에 넣는다. 키가 있고 한국어 화면이면 결과 화면의 주 버튼이 "카카오톡으로 공유"(피드 카드 + [결과 보기][나도 테스트하기])로 바뀌고, 기존 공유는 아이콘 버튼으로 남는다.
+**OG 이미지를 바꾸면** 카카오 [공유 디버거](https://developers.kakao.com/tool/debugger/sharing)에서 `https://amibald.com/result/1/`~`/5/`와 홈의 캐시를 지운다.
+
 ## 익명 결과 집계 (Supabase)
 
 결과 화면 진입 시 1회, `레벨 · 대표 유형 · 성별 · 나이대` 조합의 카운터를 +1 한다. 개별 기록은 쌓지 않는다.
@@ -81,5 +102,5 @@ DNS: `amibald.com` A 레코드 185.199.108.153 / 109.153 / 110.153 / 111.153, `w
 - [ ] 중급 안드로이드에서 분석 3초 이내인지 측정
 - [ ] 일러스트: 단계 이미지는 `assets/stages/stage-N.jpg` (원본 `image/`, `js/render.js`의 `STAGE_IMAGES`). 교체 시 원본에서 같은 위치로 잘라 넣고 재빌드. 가이드 2장(`js/guides.js`)도 교체 필요
 - [ ] 달걀 원본의 생성 도구 워터마크(✦)는 잘라냈지만, 이미지 사용 라이선스 확인
-- [ ] 분석 도구 연결: `window.cheerupTrack` 정의
+- [ ] GA4 맞춤 측정기준·주요 이벤트 등록 (위 「분석」), 카카오 JavaScript 키 (`js/config.js`)
 - [ ] 법률 검토 1회

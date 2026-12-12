@@ -9,8 +9,8 @@ import { t, initLang, getLang, applyDom } from './i18n.js';
 import { stageArt, eggLineup, drawFrontOverlay, drawCrownOverlay } from './render.js';
 import { icon, hydrateIcons } from './icons.js';
 import { guide } from './guides.js';
-import { shareLink, saveCard } from './share.js';
-import { track } from './track.js';
+import { shareLink, saveCard, shareKakao, kakaoEnabled, loadKakao } from './share.js';
+import { track, pageview, attribution, msBucket, trackWebVitals } from './track.js';
 import { countResult, levelShare } from './stats.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -54,6 +54,7 @@ let current = { screen: null, step: null };
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function show(screen, step = null) {
+  pageview(`/step/${screen === 'capture' ? `capture-${step}` : screen}`);
   const apply = () => {
     current = { screen, step };
     $$('.screen').forEach((s) => { s.hidden = s.dataset.screen !== screen; });
@@ -288,6 +289,7 @@ async function handleFile(file) {
   state[step] = null;
   $('#capNext').hidden = true;
   track('photo_upload', { step });
+  const tStart = performance.now();
 
   const modelsReady = await Promise.race([loadModels().then(() => true, () => false), sleep(50).then(() => null)]);
   setStatus('busy', `<span class="spinner"></span>${t(modelsReady === null ? 'modelPreparing' : 'photoChecking')}`);
@@ -304,14 +306,14 @@ async function handleFile(file) {
     setStatus('ok', t('photoOk'));
     $('#capNext').hidden = false;
     setShootLabel(t('retake'));
-    track('photo_pass', { step });
+    track('photo_pass', { step, ms_bucket: msBucket(performance.now() - tStart) });
   } catch (err) {
     const reason = err instanceof QualityError ? err.reason : 'model';
     const msg = FAIL_MESSAGES[reason] || t('modelFail');
     if (reason === 'model') console.error(err);
     setStatus('err', msg);
     setShootLabel(t('retake'));
-    track('photo_fail', { step, reason });
+    track('photo_fail', { step, reason, ms_bucket: msBucket(performance.now() - tStart) });
   } finally {
     state.busy = false;
   }
@@ -550,6 +552,7 @@ function renderResult() {
         <p class="peer-stat" id="peerStat" hidden></p>
       </div>
     </header>
+    ${vsCard(s)}
     ${expectBanner(st)}
     <section class="figs will-in">
       <figure class="fig"><div id="ovFront"></div><figcaption><b>FIG.1</b>${frontCap}</figcaption></figure>
@@ -562,7 +565,10 @@ function renderResult() {
     ${consultCard(st)}
     ${progCard(prog)}
     <div class="actions-bar">
-      <button class="btn primary" data-action="share">${icon('share')}${t('share')}</button>
+      ${kakaoEnabled()
+        ? `<button class="btn primary kakao" data-action="share-kakao">${icon('kakao')}${t('shareKakao')}</button>
+      <button class="btn icon" data-action="share" aria-label="${t('shareOther')}">${icon('share')}</button>`
+        : `<button class="btn primary" data-action="share">${icon('share')}${t('share')}</button>`}
       <button class="btn icon" data-action="save" aria-label="${t('saveImage')}">${icon('download')}</button>
     </div>
     <div class="retry-row"><button class="btn ghost" data-action="retry">${icon('retry', 18)}${t('retry')}</button></div>
@@ -585,8 +591,13 @@ function renderResult() {
       level: s, type: judged.rep, gender: state.info.gender, age: state.info.age,
       suspect: needsConcern() ? 'y' : 'n', match: state.result.expect.match,
     });
-    track('result_view', { stage: s, type: judged.rep, variant: state.variant, match: state.result.expect.match });
+    const vs = attribution.vs;
+    track('result_view', {
+      stage: s, type: judged.rep, variant: state.variant, match: state.result.expect.match,
+      ...(vs ? { vs_result: s === vs ? 'same' : s < vs ? 'lower' : 'higher' } : {}),
+    });
   }
+  if (kakaoEnabled()) loadKakao().catch(() => {}); // 버튼 누를 때 바로 뜨도록 미리 받아 둔다
   // 내 기록이 반영된 뒤 읽는다. 실패하면 문구를 아예 띄우지 않는다.
   const { gender, age } = state.info;
   counted.then(() => levelShare(s, gender, age)).then((share) => {
@@ -597,6 +608,22 @@ function renderResult() {
     el.innerHTML = t('peerStat', { group: t('peerGroup', { age, gender }), pct, s });
     el.hidden = false;
   });
+}
+
+// 친구가 공유한 링크로 들어와 완주한 경우: 친구 레벨과 내 레벨을 나란히 보여 주고 되돌려 보내게 한다
+function vsCard(s) {
+  const vs = attribution.vs;
+  if (!vs) return '';
+  const d = Math.abs(s - vs);
+  const msg = s === vs ? t('vsSame') : s < vs ? t('vsBetter', { d }) : t('vsWorse', { d });
+  const cell = (k, who, me) => `<div class="vs-cell${me ? ' me' : ''}" style="--lv:${STAGES[k].color}">
+      <span class="vs-who">${who}</span>${stageArt(k, { size: 88 })}<b>LV.${String(k).padStart(2, '0')}</b><small>${STAGES[k].name}</small></div>`;
+  return `<section class="card vs-card will-in">
+    <h3>${t('vsTitle')}</h3>
+    <div class="vs-row">${cell(vs, t('vsFriend'), false)}<i class="vs-x">VS</i>${cell(s, t('vsMe'), true)}</div>
+    <p>${msg}</p>
+    <button class="btn primary" data-action="share-vs">${icon(kakaoEnabled() ? 'kakao' : 'share')}${t('vsShare')}</button>
+  </section>`;
 }
 
 function debugText() {
@@ -647,8 +674,14 @@ document.addEventListener('click', (e) => {
     track('concern_complete', { areas: state.concern.areas.length });
     go('capture', 'front');
   } else if (a === 'share') {
-    track('share_click', { stage: state.result.level, variant: state.variant });
+    track('share_click', { stage: state.result.level, variant: state.variant, channel: 'system' });
     shareLink(state.result.level);
+  } else if (a === 'share-kakao') {
+    track('share_click', { stage: state.result.level, variant: state.variant, channel: 'kakao' });
+    shareKakao(state.result.level);
+  } else if (a === 'share-vs') {
+    track('share_click', { stage: state.result.level, variant: state.variant, from: 'vs' });
+    if (kakaoEnabled()) shareKakao(state.result.level); else shareLink(state.result.level);
   } else if (a === 'save') {
     track('save_click', { stage: state.result.level });
     saveCard(state.result.level);
@@ -671,3 +704,4 @@ initCapture();
 history.replaceState({ screen: 'landing' }, '');
 show('landing');
 track('landing_view', { variant: state.variant, lang: getLang() });
+trackWebVitals();

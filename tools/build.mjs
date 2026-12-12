@@ -18,6 +18,67 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 // 검색엔진 소유 확인 토큰(선택). Search Console·네이버 서치어드바이저에서 받은 content 값.
 const GOOGLE_VERIFY = process.env.GOOGLE_VERIFY || '';
 const NAVER_VERIFY = process.env.NAVER_VERIFY || '';
+// 분석 태그. 기본은 GA4 직접(gtag). GTM 으로 바꾸려면 GTM_ID=GTM-WCPPRXHJ 로 빌드하고 GTM 안에서 GA4 태그를 설정한다.
+// 둘 다 켜고 GTM 에도 GA4 태그를 두면 이벤트가 두 번 잡히므로 하나만 쓴다. 둘 다 비면 넣지 않는다.
+const GTM_ID = process.env.GTM_ID ?? '';
+const GA_ID = process.env.GA_ID ?? 'G-X9SGKZT20N';
+// GTM 으로 넘기는 이벤트 파라미터 키 (js/track.js 의 ALLOWED_PROPS + 출처 + 페이지뷰).
+// dataLayer 는 앞 이벤트 값을 이어 붙이므로 매번 전부 비우고 넣는다.
+const DL_KEYS = ['step', 'reason', 'stage', 'channel', 'variant', 'from', 'type', 'suspect', 'areas', 'match', 'lang',
+  'ms_bucket', 'metric', 'value', 'rating', 'vs_result', 'src', 'gen', 'inapp', 'page_location', 'page_title'];
+
+// ── Google Tag Manager ──
+// 앱 이벤트는 dataLayer.push({ event: 이름, ...파라미터 }) 로 들어간다. GA4 전송은 GTM 컨테이너 안에서 설정한다 (README 참고).
+function gtmHead() {
+  if (!/^GTM-[A-Z0-9]+$/.test(GTM_ID)) throw new Error(`GTM_ID 형식이 이상합니다: ${GTM_ID}`);
+  return `<script>
+  (function () {
+    if (/^(localhost|127\\.)/.test(location.hostname)) return;
+    var id = '${GTM_ID}';
+    var keys = ${JSON.stringify(DL_KEYS)};
+    var dl = window.dataLayer = window.dataLayer || [];
+    dl.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+    window.cheerupTrack = function (name, props) {
+      var o = { event: name };
+      for (var i = 0; i < keys.length; i++) o[keys[i]] = undefined;
+      for (var k in props) o[k] = props[k];
+      dl.push(o);
+    };
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtm.js?id=' + id;
+    document.head.appendChild(s);
+  })();
+  </script>`;
+}
+
+// ── GA4 직접 (GTM 을 쓰지 않을 때) ──
+// 페이지뷰는 js/track.js 가 화면마다 직접 보낸다 (send_page_view:false).
+// 광고 개인화·Google 신호(교차 기기)는 끈다. localhost 에서는 불러오지 않는다. ?ga_debug=1 이면 GA DebugView 에 보인다.
+function analyticsHead() {
+  if (GTM_ID) return gtmHead();
+  if (!GA_ID) return '';
+  if (!/^G-[A-Z0-9]+$/.test(GA_ID)) throw new Error(`GA_ID 형식이 이상합니다: ${GA_ID}`);
+  return `<script>
+  (function () {
+    if (/^(localhost|127\\.)/.test(location.hostname)) return;
+    var id = '${GA_ID}';
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    window.gtag = gtag;
+    gtag('js', new Date());
+    var cfg = { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false };
+    // debug_mode 는 false 를 넣어도 켜지므로 필요할 때만 키를 넣는다
+    if (/[?&]ga_debug=1/.test(location.search)) cfg.debug_mode = true;
+    gtag('config', id, cfg);
+    window.cheerupTrack = function (name, props) { gtag('event', name, props); };
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+    document.head.appendChild(s);
+  })();
+  </script>`;
+}
 
 // ── 공통 SEO <head> 블록 ──
 // base: 페이지에서 사이트 루트까지의 상대경로 (아이콘용)
@@ -49,6 +110,7 @@ function seoHead({ title, description, ogTitle = title, ogDescription = descript
     `<link rel="icon" href="${base}assets/favicon.svg" type="image/svg+xml">`,
     `<link rel="apple-touch-icon" href="${base}assets/apple-touch-icon.png">`,
     jsonLd && `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>`,
+    analyticsHead(),
   ];
   return lines.filter(Boolean).join('\n  ');
 }
