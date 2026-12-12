@@ -15,14 +15,17 @@ npm test             # 판정 로직 + 정수리 격자 측정 단위 테스트
 
 ## 배포 (GitHub Pages)
 
-1. GitHub에 저장소를 만들고 이 폴더를 올린다.
-2. OG 태그에 들어갈 절대 URL로 다시 빌드한다. **크롤러는 상대 경로 og:image를 못 읽으므로 꼭 필요하다.**
+주소: **https://amibald.com** (저장소 `aaahyun/cheerupbald`, `main` / root, 루트의 `CNAME` 파일로 커스텀 도메인 지정)
+
+1. 문구·일러스트를 바꾸면 다시 빌드한다. **크롤러는 상대 경로 og:image를 못 읽으므로 꼭 필요하다.** (기본값이 `https://amibald.com`)
    ```bash
-   SITE_URL=https://<깃허브ID>.github.io/<저장소명> npm run build
+   npm run build
    ```
-   → `result/1~5/index.html` (단계별 og:image), `assets/og/*.png` (1200×630), `index.html`의 og 태그가 갱신된다.
+   → `result/1~5/index.html` (단계별 og:image), `assets/og/*.png` (1200×630), `index.html`의 og 태그, `sitemap.xml`, `robots.txt`가 갱신된다.
    OG 이미지 렌더링에는 로컬 Chrome이 필요하다 (`CHROME=` 로 경로 지정 가능).
-3. Settings → Pages → Branch `main` / root 로 공개.
+2. 커밋 후 push.
+
+DNS: `amibald.com` A 레코드 185.199.108.153 / 109.153 / 110.153 / 111.153, `www` CNAME `aaahyun.github.io`.
 
 ## 익명 결과 집계 (Supabase)
 

@@ -1,5 +1,5 @@
 // 정적 공유 페이지 + OG 이미지 빌드.
-//   SITE_URL=https://<id>.github.io/cheerupbald node tools/build.mjs
+//   SITE_URL=https://amibald.com node tools/build.mjs
 // 크롤러(카카오톡 등)는 JS를 실행하지 않으므로 단계별 HTML에 og:image를 박아 둔다.
 import { writeFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -11,7 +11,7 @@ import { STAGES, SERVICE_NAME, DISCLAIMER } from '../js/content.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT_URL = pathToFileURL(ROOT).href + '/'; // OG 렌더링(file://)에서 이미지 경로용
-const SITE_URL = (process.env.SITE_URL || 'https://YOUR_GITHUB_ID.github.io/cheerupbald').replace(/\/$/, '');
+const SITE_URL = (process.env.SITE_URL || 'https://amibald.com').replace(/\/$/, '');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const FONT = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">`;
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -151,9 +151,9 @@ const SEO_BLOCK = /(<!-- seo:[^\n]*-->)[\s\S]*?(<!-- \/seo -->)/;
 if (!SEO_BLOCK.test(index)) throw new Error('index.html에 <!-- seo: --> … <!-- /seo --> 블록이 없습니다');
 writeFileSync(indexPath, index.replace(SEO_BLOCK, (_, open, close) => `${open}\n  ${seoHead(HOME)}\n  ${close}`));
 
-// 검색에 노출할 페이지는 홈 하나. (프로젝트 페이지라 /cheerupbald/robots.txt는 크롤러가 읽지 않으므로
-// sitemap은 Search Console·네이버 서치어드바이저에 직접 제출한다)
+// 검색에 노출할 페이지는 홈 하나. 루트 도메인이므로 robots.txt로 sitemap을 알린다.
 const today = new Date().toISOString().slice(0, 10);
+writeFileSync(join(ROOT, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`);
 writeFileSync(join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${SITE_URL}/</loc><lastmod>${today}</lastmod></url>
