@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { basicType, specificTypes, judge, norwoodRef, progression, expectation, focusFromAreas, areaStatus } from '../js/judge.js';
-import { measureCrownGrid, CELL } from '../js/vision.js';
+import { measureCrownGrid, classifyCrownGrid, CELL } from '../js/vision.js';
 
 const front = (H, M) => ({ H, M, hairlineMissing: false });
 const crown = (P, extra = {}) => ({ P, uPos: 0, shape: 'C', V: 0, T: 0, vtConnected: false, ...extra });
@@ -140,5 +140,34 @@ near(m.P, 0, 1, '윗머리 숱형: P'); assert.ok(m.T >= 13, `윗머리 숱형: 
 // 가마 뒤까지 후퇴 → U
 m = measureCrownGrid(makeGrid((x, y) => y < 110), G);
 assert.ok(m.P > 100 && m.uPos > 0, `말굽형: P ${m.P.toFixed(1)} uPos ${m.uPos.toFixed(1)}`);
+
+// ── 빛 반사 보정 (합성 픽셀) ──
+{
+  const W = 400, H = 400;
+  const px = new Uint8ClampedArray(W * H * 4);
+  const set = (x, y, [R, Gc, B]) => { const i = (y * W + x) * 4; px[i] = R; px[i + 1] = Gc; px[i + 2] = B; px[i + 3] = 255; };
+  const inBox = (x, y, [x0, y0, x1, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1;
+  const SCALP = [60, 150, 140, 200];   // 매끈한 두피 (피부색, 편차 없음)
+  const SHINE = [200, 60, 280, 120];   // 따뜻한 조명 반사: 피부색이지만 가닥 결이 보임
+  const WHITE = [200, 260, 260, 320];  // 흰빛 반사
+  const SPECK = [100, 300, 104, 304];  // 머리카락 사이 작은 반짝임 (피부색, 매끈)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const strand = x % 3 === 0;
+    if (inBox(x, y, SCALP) || inBox(x, y, SPECK)) set(x, y, [200, 160, 140]);
+    else if (inBox(x, y, SHINE)) set(x, y, strand ? [90, 70, 60] : [200, 165, 140]);
+    else if (inBox(x, y, WHITE)) set(x, y, [250, 250, 250]);
+    else set(x, y, strand ? [70, 55, 45] : [35, 28, 24]);
+  }
+  const hairAt = (x, y) => (inBox(x, y, SCALP) ? 0.3 : 0.9);
+  const G = 80, r = 190;
+  const geo = { cx: W / 2, cy: H / 2, r, G };
+  const { grid, glare } = classifyCrownGrid(px, W, H, hairAt, geo);
+  const cellAt = (x, y) => grid[Math.floor((y - (geo.cy - r)) / (2 * r / G)) * G + Math.floor((x - (geo.cx - r)) / (2 * r / G))];
+  assert.equal(cellAt(100, 175), CELL.scalp, '매끈한 두피는 두피');
+  assert.equal(cellAt(240, 90), CELL.hair, '가닥 결이 보이는 반사는 머리카락');
+  assert.equal(cellAt(230, 290), CELL.glare, '흰빛 반사는 판정 제외');
+  assert.equal(cellAt(102, 302), CELL.hair, '작은 반짝임 점은 머리카락');
+  assert.ok(glare > 0);
+}
 
 console.log('judge: all tests passed');

@@ -241,32 +241,11 @@ export async function analyzeCrown(canvas) {
   const cx = W / 2, cy = H / 2;
   const r = Math.min(W, H) * CROWN_CIRCLE.radiusRatio;
   const G = CROWN_GRID;
-  const cell = (2 * r) / G;
-  const grid = new Uint8Array(G * G); // CELL 값 참고
-  let inCircle = 0, head = 0, lumaSum = 0, hx = 0, hy = 0;
+  const { grid, inCircle, head, glare, lumaMean, hx, hy } = classifyCrownGrid(px, W, H, hairAt, { cx, cy, r, G });
 
-  for (let gy = 0; gy < G; gy++) {
-    for (let gx = 0; gx < G; gx++) {
-      const x = cx - r + (gx + 0.5) * cell;
-      const y = cy - r + (gy + 0.5) * cell;
-      if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) continue;
-      inCircle++;
-      const i = (Math.floor(y) * W + Math.floor(x)) * 4;
-      const R = px[i], Gc = px[i + 1], B = px[i + 2];
-      const Y = 0.299 * R + 0.587 * Gc + 0.114 * B;
-      lumaSum += Y;
-      const skin = isSkin(R, Gc, B);
-      const hair = !skin && (hairAt(x, y) >= 0.5 || Y < 100);
-      let v = CELL.bg;
-      if (skin) v = CELL.scalp;
-      else if (hair) v = CELL.hair;
-      if (v !== CELL.bg) { head++; hx += gx; hy += gy; }
-      grid[gy * G + gx] = v;
-    }
-  }
-
-  if (lumaSum / inCircle < 55) throw new QualityError('light');
+  if (lumaMean < 55) throw new QualityError('light');
   if (head / inCircle < 0.55) throw new QualityError('circle');
+  if (glare / head > CROWN_TUNING.glareMaxFrac) throw new QualityError('glare');
   const off = Math.hypot(hx / head - G / 2, hy / head - G / 2) / (G / 2);
   if (off > 0.35) throw new QualityError('circle');
 
@@ -276,8 +255,105 @@ export async function analyzeCrown(canvas) {
 }
 
 export const CROWN_GRID = 160;
-// 격자 칸 값: 0 원 밖, 1 배경, 2 머리카락, 3 두피, 4 앞머리 후퇴로 드러난 두피(기본형 몫)
-export const CELL = { out: 0, bg: 1, hair: 2, scalp: 3, recession: 4 };
+// 격자 칸 값: 0 원 밖, 1 배경, 2 머리카락, 3 두피, 4 앞머리 후퇴로 드러난 두피(기본형 몫),
+// 5 빛 반사(머리 위지만 머리카락인지 두피인지 알 수 없음 → 비율 계산에서 뺀다)
+export const CELL = { out: 0, bg: 1, hair: 2, scalp: 3, recession: 4, glare: 5 };
+
+// 빛 반사 보정 기준값. 실제 사진으로 보정할 때는 여기만 고친다.
+export const CROWN_TUNING = {
+  glareMinY: 225,       // 픽셀 밝기가 이 이상이고
+  glareMaxChroma: 20,   //   색이 거의 없으면(흰빛) 반사광으로 본다
+  glareClip: 245,       // R·G·B가 모두 이 이상이면(하얗게 날아감) 무조건 반사광
+  glareCellFrac: 0.5,   // 칸 안 반사 픽셀이 이 비율 이상이면 칸 전체를 반사로 빼 둔다
+  glareMaxFrac: 0.25,   // 머리 영역 중 반사로 뺀 칸이 이 비율을 넘으면 다시 찍기
+  skinCellFrac: 0.5,    // 칸 안(반사 제외) 피부색 픽셀이 이 비율 이상이면 두피 후보
+  textureStd: 18,       // 두피 후보라도 칸 안 밝기 편차가 이 이상이고(가닥 결이 보임)
+  textureHair: 0.7,     //   머리카락 모델 확신이 이 이상이면 → 머리카락 위 반사로 보고 머리카락 처리
+  speckMax: 4,          // 머리카락에 완전히 둘러싸인 두피 덩어리가 이 칸 수 이하면 반짝임으로 보고 머리카락 처리
+};
+
+/**
+ * 정수리 원 안을 G×G 격자로 나눠 칸마다 배경/머리카락/두피/반사를 정한다 (DOM 없음, node 테스트 가능).
+ * 칸 한 개를 픽셀 하나로 보지 않고 칸 넓이만큼 픽셀을 모아서 본다:
+ *  - 흰빛·날아간 픽셀이 대부분이면 반사(glare) → 두피로 세지 않는다
+ *  - 피부색이어도 가닥 결(밝기 편차)이 뚜렷하고 머리카락 모델도 확신하면 → 머리카락 위 반사
+ *  - 머리카락 사이 아주 작은 두피 점은 반짝임으로 보고 머리카락으로 메운다
+ */
+export function classifyCrownGrid(px, W, H, hairAt, { cx, cy, r, G }, tuning = CROWN_TUNING) {
+  const T = tuning;
+  const cell = (2 * r) / G;
+  const half = Math.max(1, Math.floor(cell / 2));
+  const grid = new Uint8Array(G * G);
+  let inCircle = 0, head = 0, glare = 0, lumaSum = 0, hx = 0, hy = 0;
+
+  for (let gy = 0; gy < G; gy++) {
+    for (let gx = 0; gx < G; gx++) {
+      const x = cx - r + (gx + 0.5) * cell;
+      const y = cy - r + (gy + 0.5) * cell;
+      if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) continue;
+      inCircle++;
+
+      let n = 0, nGlare = 0, nSkin = 0, nDark = 0, sY = 0, sY2 = 0;
+      const xi = Math.floor(x), yi = Math.floor(y);
+      for (let yy = Math.max(0, yi - half); yy <= Math.min(H - 1, yi + half); yy++) {
+        for (let xx = Math.max(0, xi - half); xx <= Math.min(W - 1, xi + half); xx++) {
+          const i = (yy * W + xx) * 4;
+          const R = px[i], Gc = px[i + 1], B = px[i + 2];
+          const Y = 0.299 * R + 0.587 * Gc + 0.114 * B;
+          n++; sY += Y; sY2 += Y * Y;
+          const cr = 0.5 * R - 0.4187 * Gc - 0.0813 * B;
+          const cb = -0.1687 * R - 0.3313 * Gc + 0.5 * B;
+          const clipped = R >= T.glareClip && Gc >= T.glareClip && B >= T.glareClip;
+          if (clipped || (Y >= T.glareMinY && Math.hypot(cr, cb) < T.glareMaxChroma)) { nGlare++; continue; }
+          if (isSkin(R, Gc, B)) nSkin++;
+          if (Y < 100) nDark++;
+        }
+      }
+      const meanY = sY / n;
+      lumaSum += meanY;
+      const std = Math.sqrt(Math.max(0, sY2 / n - meanY * meanY));
+      const rest = n - nGlare;
+      const h = hairAt(x, y);
+
+      let v = CELL.bg;
+      if (nGlare / n >= T.glareCellFrac) v = CELL.glare;
+      else if (nSkin / rest >= T.skinCellFrac) {
+        v = std >= T.textureStd && h >= T.textureHair ? CELL.hair : CELL.scalp;
+      } else if (h >= 0.5 || nDark / rest >= 0.5) v = CELL.hair;
+      if (v !== CELL.bg) { head++; hx += gx; hy += gy; }
+      if (v === CELL.glare) glare++;
+      grid[gy * G + gx] = v;
+    }
+  }
+
+  removeScalpSpecks(grid, G, T.speckMax);
+  return { grid, inCircle, head, glare, lumaMean: lumaSum / Math.max(1, inCircle), hx, hy };
+}
+
+// 머리카락(또는 반사)에만 둘러싸인 작은 두피 덩어리 → 머리카락
+function removeScalpSpecks(grid, G, maxSize) {
+  if (!maxSize) return;
+  const seen = new Uint8Array(G * G);
+  const stack = [], comp = [];
+  for (let s = 0; s < G * G; s++) {
+    if (grid[s] !== CELL.scalp || seen[s]) continue;
+    comp.length = 0;
+    let enclosed = true;
+    seen[s] = 1; stack.push(s);
+    while (stack.length) {
+      const k = stack.pop();
+      comp.push(k);
+      const x = k % G, y = (k / G) | 0;
+      for (const nk of [x > 0 ? k - 1 : -1, x < G - 1 ? k + 1 : -1, y > 0 ? k - G : -1, y < G - 1 ? k + G : -1]) {
+        if (nk < 0) { enclosed = false; continue; }
+        const v = grid[nk];
+        if (v === CELL.scalp) { if (!seen[nk]) { seen[nk] = 1; stack.push(nk); } }
+        else if (v !== CELL.hair && v !== CELL.glare) enclosed = false;
+      }
+    }
+    if (enclosed && comp.length <= maxSize) for (const k of comp) grid[k] = CELL.hair;
+  }
+}
 const V_RADIUS = 0.2; // 가마 원 반지름 (격자 한 변 대비)
 
 /**
@@ -289,7 +365,7 @@ const V_RADIUS = 0.2; // 가마 원 반지름 (격자 한 변 대비)
 export function measureCrownGrid(grid, G) {
   const at = (x, y) => grid[y * G + x];
   const vx = Math.floor(G / 2), vy = Math.floor(G / 2);
-  const isHead = (v) => v === CELL.hair || v === CELL.scalp;
+  const isHead = (v) => v === CELL.hair || v === CELL.scalp || v === CELL.glare;
 
   // 가마 높이에서 머리 폭 → 가운데 띠(관자놀이까지)
   let left = -1, right = -1;
