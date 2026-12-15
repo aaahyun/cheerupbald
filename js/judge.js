@@ -8,6 +8,9 @@ export const THRESHOLDS = {
   H_L: 1.1,             // H ≤ 1.1 이면 이마 높이 정상
   M_shape: 0.15,        // M ≥ 0.15 이면 M자형, 미만이면 일자 후퇴(C형)
   P: [5, 33, 67],       // 기본형 등급 0 | 1 | 2 | 3   (P > 100 = 가마 뒤 → U형)
+  // 정면 등급: 가장 많이 들어간 헤어라인 높이 D = max(H, H+M) (U 배수). 대표값(REPRESENTATIVE)의 등급 사이 중간.
+  // 정수리 사진에 앞머리선이 안 찍히면 P가 0으로 나와 '풍성'이 되므로, 정면만으로도 등급을 매긴다.
+  D: [1.25, 1.5, 1.8],
   U: [33.3, 66.7],      // U1 | U2 | U3  (가마~뒤통수 거리의 1/3씩)
   specific: [10, 25, 45], // 특이형 없음 | 1 | 2 | 3  (V율·T율 공통)
 };
@@ -50,7 +53,12 @@ export function basicType(front, crown, focus = new Set()) {
     const grade = 1 + bucket(crown.uPos ?? 0, T.U, T.tolPct, up);
     return { type: 'U', grade, level: 5 };
   }
-  const grade = bucket(crown.P, T.P, T.tolPct, up);
+  // 등급 = 정면(헤어라인 높이)과 정수리(P) 중 높은 쪽.
+  // 정수리 P는 앞머리선이 사진에 안 들어오면 0에 가깝게 나오므로 등급을 올리는 쪽으로만 쓴다.
+  const crownGrade = bucket(crown.P, T.P, T.tolPct, up);
+  const D = front.hairlineMissing ? null : Math.max(front.H, front.H + (front.M ?? 0));
+  const frontGrade = D == null ? 0 : bucket(D, T.D, T.tolRatio, up);
+  const grade = Math.max(crownGrade, frontGrade);
   let type;
   if (front.hairlineMissing) {
     type = grade === 0 ? 'L' : crown.shape === 'M' ? 'M' : 'C';
@@ -105,7 +113,11 @@ function judgeOnce(front, crown, focus) {
   if (!basic) return { retake: front.hairlineMissing ? 'front' : 'crown' };
   const specific = specificTypes(crown, focus);
   const specLevel = Math.max(specific.V, specific.F) + 1;
-  const level = Math.max(basic.level, basic.type === 'U' ? 5 : specLevel);
+  let level = Math.max(basic.level, basic.type === 'U' ? 5 : specLevel);
+  // 앞머리(기본형)와 정수리·윗머리(특이형)가 같은 정도로 함께 진행 중이면 한 단계 더 본다 (예: C1V1 → 3, M2V2 → 4).
+  // 한쪽이 더 높으면(M2V1 등) 높은 쪽만 따른다. 5단계는 U형 몫이라 4까지만.
+  const both = basic.type !== 'U' && basic.level >= 2 && specLevel === basic.level;
+  if (both) level = Math.min(4, level + 1);
 
   let rep = basic.type;
   if (specLevel > basic.level) rep = specific.V >= specific.F ? 'V' : 'F';

@@ -43,7 +43,7 @@ export function loadModels() {
 
 // ───────────────────────── 이미지 전처리 ─────────────────────────
 /** File → 긴 변 1024px canvas. EXIF 회전은 브라우저 디코더(from-image)로 보정. */
-export async function fileToCanvas(file) {
+export async function fileToCanvas(file, { rotate180 = false } = {}) {
   let source;
   try {
     source = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -62,7 +62,9 @@ export async function fileToCanvas(file) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(sw * scale);
   canvas.height = Math.round(sh * scale);
-  canvas.getContext('2d', { willReadFrequently: true }).drawImage(source, 0, 0, canvas.width, canvas.height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (rotate180) { ctx.translate(canvas.width, canvas.height); ctx.rotate(Math.PI); }
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
   source.close?.();
   return canvas;
 }
@@ -180,19 +182,35 @@ export async function analyzeFront(canvas) {
   // 6) 헤어라인 찾기: 눈썹 선에서 얼굴 위쪽 방향으로 훑어 올라가며 머리카락이 시작되는 지점
   const mask = await segmentHair(seg, canvas);
   const hairAt = maskSampler(mask, W, H);
+  // 머리카락 모델은 듬성한 앞머리(두피가 비치는 곳)까지 머리카락으로 칠한다 → 헤어라인이 실제보다 낮게 잡힌다.
+  // 그래서 픽셀 밝기로 "머리카락이 빽빽한가"를 같이 본다. 기준 = 이마 피부 밝기와 머리카락 밝기의 중간.
+  const { cut, usePx } = hairContrast(px, W, H, hairAt, { browC, up, right, U });
   const MAX_T = 3.2; // U 배수. 이보다 높으면 이마 위로 머리카락이 없다고 본다
+  const isHairAt = (c) => {
+    if (!usePx) {
+      let h = 0;
+      for (const o of [-0.06, -0.03, 0, 0.03, 0.06]) { const q = add(c, right, U * o); h += hairAt(q.x, q.y); }
+      return h / 5 >= 0.5;
+    }
+    if (hairAt(c.x, c.y) < FRONT_TUNING.maskMin) return false;
+    let n = 0, dark = 0;
+    for (let o = -0.06; o <= 0.0601; o += 0.01) {
+      for (let j = 0; j < 0.02; j += 0.005) {
+        const q = add(add(c, right, U * o), up, U * j);
+        if (q.x < 0 || q.y < 0 || q.x >= W || q.y >= H) continue;
+        n++;
+        if (lumaAt(px, W, q.x, q.y) < cut) dark++;
+      }
+    }
+    return n > 0 && dark / n >= FRONT_TUNING.denseFrac;
+  };
   const scan = (origin) => {
     const step = U * 0.02;
     let run = 0;
     for (let t = U * 0.2; t <= U * MAX_T; t += step) {
       const c = add(origin, up, t);
       if (c.x < 0 || c.y < 0 || c.x >= W || c.y >= H) return { out: true };
-      let h = 0;
-      for (const o of [-0.06, -0.03, 0, 0.03, 0.06]) {
-        const q = add(c, right, U * o);
-        h += hairAt(q.x, q.y);
-      }
-      if (h / 5 >= 0.5) {
+      if (isHairAt(c)) {
         run += step;
         if (run >= U * 0.1) return { t: t - run + step };
       } else run = 0;
@@ -212,17 +230,48 @@ export async function analyzeFront(canvas) {
   const fh = center.t / U; // 이마 높이 지표 H
   if (fh < 0.55) throw new QualityError('hairline'); // 앞머리가 이마를 덮음
 
-  const sides = [sideOrigin(eL), sideOrigin(eR)].map((o) => {
-    const s = scan(o);
-    return s.t != null ? s.t / U : null;
+  // 관자놀이: 눈꼬리 위만 보면 가장 많이 들어간 곳을 놓친다 → 눈꼬리 안쪽~바깥쪽 몇 군데 중 가장 높은 곳
+  const sides = [eL, eR].map((eye) => {
+    const o = sideOrigin(eye);
+    const atEye = scan(o);
+    // 관자놀이 쪽이 눈썹 바로 위에서 머리카락에 막히면 옆 앞머리가 덮은 것
+    if (atEye.t != null && atEye.t / U < 0.55) throw new QualityError('hairline');
+    let best = atEye.t != null ? atEye.t / U : null;
+    for (const k of FRONT_TUNING.sideSpots) {
+      const s = scan(add(browC, sub(o, browC), k));
+      if (s.t != null && (best == null || s.t / U > best)) best = s.t / U;
+    }
+    return best;
   });
-  // 관자놀이 쪽이 눈썹 바로 위에서 머리카락에 막히면 옆 앞머리가 덮은 것
-  if (sides.some((v) => v != null && v < 0.55)) throw new QualityError('hairline');
   const Ms = sides.filter((v) => v != null).map((v) => Math.max(0, v - fh));
   const M = Ms.length ? Math.max(...Ms) : null;
 
   geom.hairline = { center: fh, sideL: sides[0], sideR: sides[1] };
   return { H: fh, M, hairlineMissing: false, geom };
+}
+
+export const FRONT_TUNING = {
+  denseFrac: 0.5,           // 칸 안 어두운 픽셀이 이 비율 이상이어야 "머리카락이 빽빽" (듬성하면 두피 노출로 본다)
+  maskMin: 0.3,             //   그리고 머리카락 모델도 이 이상은 머리카락이라고 봐야 한다 (그림자·배경 제외)
+  minContrast: 50,          // 이마 피부와 머리카락 밝기 차이가 이보다 작으면(밝은 머리 등) 픽셀 판단을 끄고 모델만 쓴다
+  sideSpots: [0.6, 0.8, 1.1], // 관자놀이를 볼 위치: 눈썹 중앙에서 눈꼬리까지 거리의 배수 (1.0 = 눈꼬리 위는 따로 본다)
+};
+
+/** 이마 피부 밝기(눈썹 바로 위)와 머리카락 밝기(모델이 확신하는 곳)의 중간값 = 머리카락 판단 기준 */
+function hairContrast(px, W, H, hairAt, { browC, up, right, U }) {
+  const skin = [], hair = [];
+  for (let s = -0.4; s <= 0.401; s += 0.1) {
+    for (let t = 0.25; t <= 0.451; t += 0.05) {
+      const q = add(add(browC, right, s * U), up, t * U);
+      if (q.x >= 0 && q.y >= 0 && q.x < W && q.y < H) skin.push(lumaAt(px, W, q.x, q.y));
+    }
+  }
+  const stepPx = Math.max(2, Math.round(Math.max(W, H) / 300));
+  for (let y = 0; y < H; y += stepPx) for (let x = 0; x < W; x += stepPx) if (hairAt(x, y) > 0.95) hair.push(lumaAt(px, W, x, y));
+  const med = (a) => { const b = [...a].sort((p, q) => p - q); return b[b.length >> 1]; };
+  if (!skin.length || hair.length < 50) return { cut: 0, usePx: false };
+  const skinL = med(skin), hairL = med(hair);
+  return { cut: (skinL + hairL) / 2, usePx: skinL - hairL >= FRONT_TUNING.minContrast };
 }
 
 // ───────────────────────── 정수리 ─────────────────────────
@@ -256,8 +305,12 @@ export async function analyzeCrown(canvas) {
 
 export const CROWN_GRID = 160;
 // 격자 칸 값: 0 원 밖, 1 배경, 2 머리카락, 3 두피, 4 앞머리 후퇴로 드러난 두피(기본형 몫),
-// 5 빛 반사(머리 위지만 머리카락인지 두피인지 알 수 없음 → 비율 계산에서 뺀다)
-export const CELL = { out: 0, bg: 1, hair: 2, scalp: 3, recession: 4, glare: 5 };
+// 5 빛 반사(머리 위지만 머리카락인지 두피인지 알 수 없음 → 비율 계산에서 뺀다),
+// 6 숱 적음(두피 위로 가닥이 지나가는 곳 — 맨두피는 아니지만 노출로 본다, 비율에는 THIN_WEIGHT 만큼)
+export const CELL = { out: 0, bg: 1, hair: 2, scalp: 3, recession: 4, glare: 5, thin: 6 };
+export const THIN_WEIGHT = 0.5;
+const isExposed = (v) => v === CELL.scalp || v === CELL.thin;
+const exposure = (v) => (v === CELL.scalp ? 1 : v === CELL.thin ? THIN_WEIGHT : 0);
 
 // 빛 반사 보정 기준값. 실제 사진으로 보정할 때는 여기만 고친다.
 export const CROWN_TUNING = {
@@ -268,8 +321,10 @@ export const CROWN_TUNING = {
   glareMaxFrac: 0.25,   // 머리 영역 중 반사로 뺀 칸이 이 비율을 넘으면 다시 찍기
   skinCellFrac: 0.5,    // 칸 안(반사 제외) 피부색 픽셀이 이 비율 이상이면 두피 후보
   textureStd: 18,       // 두피 후보라도 칸 안 밝기 편차가 이 이상이고(가닥 결이 보임)
-  textureHair: 0.7,     //   머리카락 모델 확신이 이 이상이면 → 머리카락 위 반사로 보고 머리카락 처리
+  textureHair: 0.7,     //   머리카락 모델 확신이 이 이상이면 → 두피 위로 가닥이 지나가는 '숱 적음'
+  thinCellFrac: 0.3,    // 피부색이 이 비율 이상(두피 후보 미만)이어도 '숱 적음' — 머리카락 사이로 살이 비침
   speckMax: 4,          // 머리카락에 완전히 둘러싸인 두피 덩어리가 이 칸 수 이하면 반짝임으로 보고 머리카락 처리
+  thinSpeckMax: 12,     // '숱 적음' 덩어리는 더 크게 봐야 반짝임과 구분된다
 };
 
 /**
@@ -318,40 +373,44 @@ export function classifyCrownGrid(px, W, H, hairAt, { cx, cy, r, G }, tuning = C
       let v = CELL.bg;
       if (nGlare / n >= T.glareCellFrac) v = CELL.glare;
       else if (nSkin / rest >= T.skinCellFrac) {
-        v = std >= T.textureStd && h >= T.textureHair ? CELL.hair : CELL.scalp;
-      } else if (h >= 0.5 || nDark / rest >= 0.5) v = CELL.hair;
+        // 가닥 결이 보이면 맨두피가 아니라 두피 위로 가닥이 지나가는 곳 → 숱 적음 (예전엔 머리카락으로 쳐서 듬성한 곳이 빠졌다)
+        v = std >= T.textureStd && h >= T.textureHair ? CELL.thin : CELL.scalp;
+      } else if (nSkin / rest >= T.thinCellFrac) v = CELL.thin;
+      else if (h >= 0.5 || nDark / rest >= 0.5) v = CELL.hair;
       if (v !== CELL.bg) { head++; hx += gx; hy += gy; }
       if (v === CELL.glare) glare++;
       grid[gy * G + gx] = v;
     }
   }
 
-  removeScalpSpecks(grid, G, T.speckMax);
+  removeScalpSpecks(grid, G, T.speckMax, T.thinSpeckMax);
   return { grid, inCircle, head, glare, lumaMean: lumaSum / Math.max(1, inCircle), hx, hy };
 }
 
-// 머리카락(또는 반사)에만 둘러싸인 작은 두피 덩어리 → 머리카락
-function removeScalpSpecks(grid, G, maxSize) {
-  if (!maxSize) return;
+// 머리카락(또는 반사)에만 둘러싸인 작은 노출 덩어리(두피·숱 적음) → 머리카락.
+// 맨두피가 한 칸이라도 있으면 maxSize, 숱 적음으로만 된 덩어리는 thinMax 기준.
+function removeScalpSpecks(grid, G, maxSize, thinMax = maxSize) {
+  if (!maxSize && !thinMax) return;
   const seen = new Uint8Array(G * G);
   const stack = [], comp = [];
   for (let s = 0; s < G * G; s++) {
-    if (grid[s] !== CELL.scalp || seen[s]) continue;
+    if (!isExposed(grid[s]) || seen[s]) continue;
     comp.length = 0;
-    let enclosed = true;
+    let enclosed = true, bare = false;
     seen[s] = 1; stack.push(s);
     while (stack.length) {
       const k = stack.pop();
       comp.push(k);
+      if (grid[k] === CELL.scalp) bare = true;
       const x = k % G, y = (k / G) | 0;
       for (const nk of [x > 0 ? k - 1 : -1, x < G - 1 ? k + 1 : -1, y > 0 ? k - G : -1, y < G - 1 ? k + G : -1]) {
         if (nk < 0) { enclosed = false; continue; }
         const v = grid[nk];
-        if (v === CELL.scalp) { if (!seen[nk]) { seen[nk] = 1; stack.push(nk); } }
+        if (isExposed(v)) { if (!seen[nk]) { seen[nk] = 1; stack.push(nk); } }
         else if (v !== CELL.hair && v !== CELL.glare) enclosed = false;
       }
     }
-    if (enclosed && comp.length <= maxSize) for (const k of comp) grid[k] = CELL.hair;
+    if (enclosed && comp.length <= (bare ? maxSize : thinMax)) for (const k of comp) grid[k] = CELL.hair;
   }
 }
 const V_RADIUS = 0.2; // 가마 원 반지름 (격자 한 변 대비)
@@ -365,7 +424,7 @@ const V_RADIUS = 0.2; // 가마 원 반지름 (격자 한 변 대비)
 export function measureCrownGrid(grid, G) {
   const at = (x, y) => grid[y * G + x];
   const vx = Math.floor(G / 2), vy = Math.floor(G / 2);
-  const isHead = (v) => v === CELL.hair || v === CELL.scalp || v === CELL.glare;
+  const isHead = (v) => v === CELL.hair || v === CELL.scalp || v === CELL.glare || v === CELL.thin;
 
   // 가마 높이에서 머리 폭 → 가운데 띠(관자놀이까지)
   let left = -1, right = -1;
@@ -385,7 +444,7 @@ export function measureCrownGrid(grid, G) {
       if (at(x, y) === CELL.hair && at(x, y + 1) === CELL.hair && at(x, y + 2) === CELL.hair) { hl = y; break; }
     }
     hairRow[x] = hl;
-    for (let y = front; y < hl && y < G; y++) if (at(x, y) === CELL.scalp) grid[y * G + x] = CELL.recession;
+    for (let y = front; y < hl && y < G; y++) if (isExposed(at(x, y))) grid[y * G + x] = CELL.recession;
     const P = ((hl - front) / (vy - front)) * 100;
     const uPos = hl > vy ? ((hl - vy) / Math.max(1, back + 1 - vy)) * 100 : 0;
     cols.push({ x, P, uPos });
@@ -404,16 +463,18 @@ export function measureCrownGrid(grid, G) {
   const shape = sideP - centerP >= 10 ? 'M' : 'C';
 
   // V율: 가마 원 안 / T율: 현재 헤어라인~가마 사이 윗머리 (가마 원 제외). 후퇴 영역(4)은 빼고 센다.
+  // 가마가 사진 정가운데에 딱 오지는 않는다 → 가운데 근처 두피 노출의 무게중심으로 가마 원을 옮긴다.
   const Rv = G * V_RADIUS;
-  const inV = (x, y) => (x - vx) ** 2 + (y - vy) ** 2 <= Rv * Rv;
+  const { cx: wx, cy: wy } = whorlCenter(grid, G, vx, vy);
+  const inV = (x, y) => (x - wx) ** 2 + (y - wy) ** 2 <= Rv * Rv;
   const inT = (x, y) => x >= x0 && x <= x1 && hairRow[x] >= 0 && y >= hairRow[x] && y <= vy && !inV(x, y);
   let vHead = 0, vScalp = 0, tHead = 0, tScalp = 0;
   for (let y = 0; y < G; y++) {
     for (let x = 0; x < G; x++) {
       const v = at(x, y);
-      if (v !== CELL.hair && v !== CELL.scalp) continue;
-      if (inV(x, y)) { vHead++; if (v === CELL.scalp) vScalp++; }
-      else if (inT(x, y)) { tHead++; if (v === CELL.scalp) tScalp++; }
+      if (v !== CELL.hair && !isExposed(v)) continue;
+      if (inV(x, y)) { vHead++; vScalp += exposure(v); }
+      else if (inT(x, y)) { tHead++; tScalp += exposure(v); }
     }
   }
   const V = vHead > G * G * 0.02 ? (vScalp / vHead) * 100 : 0;
@@ -422,8 +483,44 @@ export function measureCrownGrid(grid, G) {
   return {
     P, uPos, shape, V, T,
     vtConnected: vScalp > 0 && tScalp > 0 && scalpConnected(grid, G, inV, inT),
-    geom: { vx, vy, Rv, x0, x1, hairRow },
+    geom: { vx: wx, vy: wy, Rv, x0, x1, hairRow },
   };
+}
+
+const WHORL_SEARCH = 0.3; // 가마 원을 옮길 수 있는 범위 (격자 한 변 대비, 가운데에서)
+const WHORL_MAX_ELONG = 1.4; // 두피 노출이 이보다 길쭉하면(가르마·윗머리 띠 = F형) 가마로 보지 않고 원을 옮기지 않는다
+// 가운데 근처 두피 칸(후퇴 영역 제외)의 무게중심을 몇 번 따라간다(창이 노출 부위를 다 덮도록).
+// 두피가 거의 없거나, 노출 모양이 길쭉하면 가운데 그대로.
+function whorlCenter(grid, G, vx, vy) {
+  const R = G * WHORL_SEARCH;
+  const moments = (ox, oy) => {
+    let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+    for (let y = Math.max(0, Math.floor(oy - R)); y <= Math.min(G - 1, Math.ceil(oy + R)); y++) {
+      for (let x = Math.max(0, Math.floor(ox - R)); x <= Math.min(G - 1, Math.ceil(ox + R)); x++) {
+        if (!isExposed(grid[y * G + x]) || (x - ox) ** 2 + (y - oy) ** 2 > R * R) continue;
+        n++; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
+      }
+    }
+    return { n, sx, sy, sxx, syy, sxy };
+  };
+  let cx = vx, cy = vy, m;
+  for (let it = 0; it < 4; it++) {
+    m = moments(cx, cy);
+    if (m.n < G * G * 0.003) return { cx: vx, cy: vy };
+    let nx = m.sx / m.n, ny = m.sy / m.n;
+    const dist = Math.hypot(nx - vx, ny - vy);
+    if (dist > R) { nx = vx + ((nx - vx) * R) / dist; ny = vy + ((ny - vy) * R) / dist; } // 가운데에서 R 이상은 못 간다
+    if (Math.hypot(nx - cx, ny - cy) < 0.5) { cx = nx; cy = ny; break; }
+    cx = nx; cy = ny;
+  }
+  m = moments(cx, cy);
+  if (m.n < G * G * 0.003) return { cx: vx, cy: vy };
+  const mx = m.sx / m.n, my = m.sy / m.n;
+  const a = m.sxx / m.n - mx * mx, b = m.sxy / m.n - mx * my, c = m.syy / m.n - my * my;
+  const d = Math.sqrt(((a - c) / 2) ** 2 + b * b);
+  const l1 = (a + c) / 2 + d, l2 = Math.max(1e-6, (a + c) / 2 - d);
+  if (Math.sqrt(l1 / l2) > WHORL_MAX_ELONG) return { cx: vx, cy: vy };
+  return { cx, cy };
 }
 
 // 가마 원의 가장 큰 두피 덩어리가 윗머리 두피의 절반 이상을 덮으면 "이어져 있다"
@@ -434,7 +531,7 @@ function scalpConnected(grid, G, inV, inT) {
   const vCount = [], tCount = [];
   let tTotal = 0;
   for (let s = 0; s < G * G; s++) {
-    if (grid[s] !== CELL.scalp || labels[s] !== -1) continue;
+    if (!isExposed(grid[s]) || labels[s] !== -1) continue;
     vCount[id] = 0; tCount[id] = 0;
     labels[s] = id; stack.push(s);
     while (stack.length) {
@@ -443,7 +540,7 @@ function scalpConnected(grid, G, inV, inT) {
       if (inV(x, y)) vCount[id]++;
       else if (inT(x, y)) { tCount[id]++; tTotal++; }
       for (const nk of [x > 0 ? k - 1 : -1, x < G - 1 ? k + 1 : -1, y > 0 ? k - G : -1, y < G - 1 ? k + G : -1]) {
-        if (nk >= 0 && grid[nk] === CELL.scalp && labels[nk] === -1) { labels[nk] = id; stack.push(nk); }
+        if (nk >= 0 && isExposed(grid[nk]) && labels[nk] === -1) { labels[nk] = id; stack.push(nk); }
       }
     }
     id++;

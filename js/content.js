@@ -123,9 +123,9 @@ const KO = {
     },
     crown: {
       title: '정수리 사진을 찍어주세요',
-      tips: ['정수리를 위에서 내려다보는 각도로', '가마(정수리 가운데)가 원 한가운데에, 이마 쪽이 사진 위로', '앞머리 끝부터 가마까지 원 안에 들어오게', '다른 사람이 찍어주면 더 정확해요'],
-      svgLabel: '정수리 촬영 가이드: 정수리를 위에서 내려다보고 원 안에 머리를 맞춥니다',
-      svgText: '▲ 이마 쪽',
+      tips: ['셀카 모드로 폰을 이마 앞쪽 위로 들기', '고개를 살짝 숙여 정수리가 화면을 보게', '가마(정수리 가운데)를 화면 한가운데에', '앞머리 끝부터 가마까지 다 나오게'],
+      svgLabel: '정수리 촬영 가이드: 셀카 모드로 폰을 앞쪽 위로 들고 고개를 살짝 숙여 정수리를 찍습니다',
+      svgText: '고개 살짝 숙이고 셀카로!',
     },
   },
 
@@ -197,7 +197,7 @@ const KO = {
     peerStat: ({ group, pct, s }) => `나와 같은 <b>${group}</b>의 <b>${pct}%</b>가 나와 같은 레벨 ${s}${[1, 3].includes(s) ? '이에요' : '예요'}`,
     // 사진 위 표시 (render.js)
     tagMine: '내 헤어라인',
-    tagHere: ({ n }) => `나는 여기 · 레벨 ${n}`,
+    tagHere: ({ n }) => `나는 여기 · 헤어라인 ${n}단계`,
     tagGrade: ({ n }) => `레벨 ${n} 헤어라인`,
     // 저장 카드 (render.js)
     cardCta: '나도 테스트하기 →',
@@ -326,9 +326,9 @@ const EN = {
     },
     crown: {
       title: 'Take a photo of your crown',
-      tips: ['Shoot from above, looking down at the crown', 'Put the whorl (center of the crown) in the middle of the circle, forehead toward the top', 'Fit everything from your hairline to the whorl inside the circle', 'It’s more accurate if someone else takes it'],
-      svgLabel: 'Crown photo guide: look down at the crown from above and fit the head inside the circle',
-      svgText: '▲ Forehead',
+      tips: ['In selfie mode, hold the phone up in front of your forehead', 'Tilt your head down a little so your crown faces the screen', 'Put the whorl (center of the crown) in the middle of the screen', 'Get everything from your hairline to the whorl in frame'],
+      svgLabel: 'Crown photo guide: in selfie mode, hold the phone up in front and tilt your head down to photograph your crown',
+      svgText: 'Tilt your head, take a selfie!',
     },
   },
 
@@ -393,7 +393,7 @@ const EN = {
     },
     peerStat: ({ group, pct, s }) => `<b>${pct}%</b> of <b>${group}</b> are also level ${s}`,
     tagMine: 'My hairline',
-    tagHere: ({ n }) => `You’re here · Level ${n}`,
+    tagHere: ({ n }) => `You’re here · Hairline ${n}`,
     tagGrade: ({ n }) => `Level ${n} hairline`,
     cardCta: 'Take the test →',
     cardFoot: 'Just for fun. Not a medical test.',

@@ -236,7 +236,13 @@ html.vt .screen { animation: none; }
 .viewfinder.shake { animation: shake .45s var(--ease-out); }
 @keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
 .guide { position: absolute; inset: 0; display: grid; place-items: center; }
-.guide svg { width: 80%; height: 80%; }
+.guide-art { position: absolute; inset: 0; margin: 0; }
+.guide-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.guide-art figcaption {
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); white-space: nowrap;
+  padding: 7px 14px; border-radius: 999px; background: rgba(20,20,20,.82); color: #fff;
+  font-size: 14px; font-weight: 700; letter-spacing: -.01em;
+}
 .guide canvas { width: 100%; height: 100%; object-fit: cover; animation: develop .7s var(--ease-out); }
 @keyframes develop { from { opacity: 0; filter: blur(8px) saturate(0); } to { opacity: 1; filter: none; } }
 .vf-c { position: absolute; width: 26px; height: 26px; border: 0 solid #fff; filter: drop-shadow(0 0 1px rgba(0,0,0,.35)); pointer-events: none; }

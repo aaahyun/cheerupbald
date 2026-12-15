@@ -186,8 +186,8 @@ export function drawCrownOverlay(photo, crown, judged) {
   for (let y = 0; y < G; y++) {
     for (let x = 0; x < G; x++) {
       const v = data[y * G + x];
-      if (v !== CELL.scalp && v !== CELL.recession) continue;
-      ctx.globalAlpha = v === CELL.recession ? 0.35 : 0.55;
+      if (v !== CELL.scalp && v !== CELL.recession && v !== CELL.thin) continue;
+      ctx.globalAlpha = v === CELL.scalp ? 0.55 : 0.35; // 숱 적음·앞머리 후퇴는 옅게
       ctx.fillRect(x * cell, y * cell, cell + 0.5, cell + 0.5);
     }
   }

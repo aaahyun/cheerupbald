@@ -8,7 +8,7 @@ import {
 import { t, initLang, getLang, applyDom } from './i18n.js';
 import { stageArt, eggLineup, drawFrontOverlay, drawCrownOverlay } from './render.js';
 import { icon, hydrateIcons } from './icons.js';
-import { guide } from './guides.js';
+import { guide, preloadGuides } from './guides.js';
 import { shareLink, saveCard, shareKakao, kakaoEnabled, loadKakao } from './share.js';
 import { track, pageview, attribution, msBucket, trackWebVitals } from './track.js';
 import { countResult, levelShare } from './stats.js';
@@ -264,13 +264,13 @@ function renderCapture(step) {
   $('#capTips').innerHTML = g.tips.map((t) => `<li>${t}</li>`).join('');
   $('#capShoot').setAttribute('capture', g.capture);
   const done = state[step];
-  const guide = $('#capGuide');
+  const guideEl = $('#capGuide'); // 'guide' 는 import 한 함수 이름이라 쓰면 안 된다 (TDZ 오류)
   $('#capFrame').classList.toggle('has-photo', !!done);
   if (done) {
-    guide.replaceChildren(previewCanvas(state[`${step}Canvas`], step));
+    guideEl.replaceChildren(previewCanvas(state[`${step}Canvas`], step));
     setStatus('ok', t('photoOk'));
   } else {
-    guide.innerHTML = g.svg;
+    guideEl.innerHTML = g.svg;
     setStatus(null);
   }
   if (state.pendingError) {
@@ -295,7 +295,9 @@ async function handleFile(file) {
   setStatus('busy', `<span class="spinner"></span>${t(modelsReady === null ? 'modelPreparing' : 'photoChecking')}`);
 
   try {
-    const canvas = await fileToCanvas(file);
+    // 정수리는 셀카(폰을 앞쪽 위로 들고 고개 숙임)로 찍어 이마가 사진 아래쪽에 온다.
+    // 분석은 이마가 위쪽이라고 가정하므로 180° 돌려서 쓴다.
+    const canvas = await fileToCanvas(file, { rotate180: step === 'crown' });
     $('#capGuide').replaceChildren(previewCanvas(canvas, step));
     $('#capFrame').classList.add('has-photo');
     setStatus('busy', `<span class="spinner"></span>${t('photoChecking')}`);
@@ -701,6 +703,7 @@ applyContentText();
 initLanding();
 initInfo();
 initCapture();
+preloadGuides();
 history.replaceState({ screen: 'landing' }, '');
 show('landing');
 track('landing_view', { variant: state.variant, lang: getLang() });
